@@ -77,7 +77,8 @@ async function buildHeaders(connectedAccount, url, method = "GET") {
  */
 async function checkIntegrationStatus(connectedAccount) {
   const status = {
-    hasAppCredentials: Boolean(process.env.X_CLIENT_ID && process.env.X_CLIENT_SECRET),
+    hasAppCredentials: Boolean(process.env.X_CLIENT_ID),
+    clientType: process.env.X_CLIENT_SECRET ? "confidential" : "public",
     hasAdsConsumerKeys: Boolean(
       process.env.X_ADS_CONSUMER_KEY && process.env.X_ADS_CONSUMER_SECRET
     ),

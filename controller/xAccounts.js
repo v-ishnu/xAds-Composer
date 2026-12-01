@@ -14,6 +14,8 @@ const { logAudit } = require("../services/auditService");
  * Endpoint: GET /api/x-accounts/connect
  */
 async function startOAuth(req, res) {
+  const initiatedAt = new Date().toISOString();
+
   try {
     if (!req.user) {
       return res.status(401).json({
@@ -25,6 +27,8 @@ async function startOAuth(req, res) {
     const { verifier, challenge } = xApiV2.generatePkcePair();
     const state = xApiV2.generateState();
     const redirectUri = xApiV2.getRedirectUri();
+    const scopes = xApiV2.getConfiguredScopes();
+    const applicationType = xApiV2.getClientType();
 
     // 1. Persist state and verifier in MongoDB with a 10-minute TTL
     await OAuthState.create({
@@ -32,12 +36,12 @@ async function startOAuth(req, res) {
       codeVerifier: verifier,
       userId: req.user._id,
       redirectUri,
-      scopes: xApiV2.DEFAULT_SCOPES,
+      scopes,
       expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
       used: false,
     });
 
-    // 2. Also record in session for session-based verification
+    // 2. Also record in session for server-side session state verification
     req.session.oauthState = state;
     req.session.oauthCodeVerifier = verifier;
 
@@ -45,10 +49,24 @@ async function startOAuth(req, res) {
     await new Promise((resolve) => req.session.save(resolve));
 
     // 3. Construct official X authorization URL
-    const authUrl = xApiV2.getAuthorizationUrl(state, challenge, redirectUri, xApiV2.DEFAULT_SCOPES);
+    const authUrl = xApiV2.getAuthorizationUrl(state, challenge, redirectUri, scopes);
 
+    // Safe diagnostic logging (never logs clientSecret, verifier, tokens, or session cookie)
     console.log(
-      `[OAuth Diagnostics] OAuth flow initiated for user ${req.user.email}. State: ${state.substring(0, 8)}...`
+      "[OAuth Diagnostics]",
+      JSON.stringify({
+        stage: "STAGE_A_INITIATE",
+        timestamp: initiatedAt,
+        userEmail: req.user.email,
+        applicationType,
+        clientIdPresent: Boolean(process.env.X_CLIENT_ID),
+        clientSecretPresent: Boolean(process.env.X_CLIENT_SECRET),
+        callbackUrl: redirectUri,
+        requestedScopes: scopes,
+        stateValidation: "session+mongodb",
+        pkceChallengeMethod: "S256",
+        authorizationEndpoint: xApiV2.X_AUTH_BASE,
+      })
     );
 
     await logAudit({
@@ -56,7 +74,13 @@ async function startOAuth(req, res) {
       userEmail: req.user.email,
       action: "OAUTH_INITIATED",
       category: "X_ACCOUNT",
-      details: { redirectUri, scopes: xApiV2.DEFAULT_SCOPES },
+      details: {
+        timestamp: initiatedAt,
+        applicationType,
+        redirectUri,
+        scopes,
+        pkceChallengeMethod: "S256",
+      },
       req,
     });
 
@@ -65,7 +89,11 @@ async function startOAuth(req, res) {
       authUrl,
     });
   } catch (err) {
-    console.error("[OAuth Diagnostics] startOAuth error:", err.message);
+    console.error("[OAuth Diagnostics]", JSON.stringify({
+      stage: "STAGE_A_INITIATE_ERROR",
+      timestamp: initiatedAt,
+      error: err.message,
+    }));
     return res.status(500).json({
       success: false,
       error: err.message || "Failed to initialize X OAuth authorization",
@@ -78,16 +106,48 @@ async function startOAuth(req, res) {
  * Endpoint: GET /api/x-accounts/callback
  */
 async function oauthCallback(req, res) {
+  const callbackReceivedAt = new Date().toISOString();
   const { code, state, error, error_description } = req.query;
+  const sessionState = req.session?.oauthState || null;
+
+  console.log(
+    "[OAuth Diagnostics]",
+    JSON.stringify({
+      stage: "STAGE_D_CALLBACK_RECEIVED",
+      timestamp: callbackReceivedAt,
+      hasCode: Boolean(code),
+      hasState: Boolean(state),
+      hasSessionState: Boolean(sessionState),
+      hasError: Boolean(error),
+      errorCode: error || null,
+      callbackUrlConfigured: xApiV2.getRedirectUri(),
+    })
+  );
+
+  const clearSessionOAuth = () => {
+    if (req.session) {
+      req.session.oauthState = null;
+      req.session.oauthCodeVerifier = null;
+    }
+  };
 
   // 1. Handle user cancellation or OAuth error parameters from X
   if (error) {
+    clearSessionOAuth();
     const isUserDenied = error === "access_denied";
     const userMessage = isUserDenied
       ? "Authorization was cancelled by user."
       : (error_description || error);
 
-    console.warn(`[OAuth Diagnostics] OAuth callback returned error from X: ${error} (${error_description})`);
+    console.warn(
+      "[OAuth Diagnostics]",
+      JSON.stringify({
+        stage: "STAGE_C_CONSENT_DENIED_OR_ERROR",
+        timestamp: new Date().toISOString(),
+        error,
+        errorDescription: error_description || null,
+      })
+    );
 
     return res.redirect(
       `/dashboard?error=${encodeURIComponent(userMessage)}#accounts`
@@ -96,45 +156,82 @@ async function oauthCallback(req, res) {
 
   // 2. Validate presence of code and state
   if (!code || !state) {
+    clearSessionOAuth();
     console.error("[OAuth Diagnostics] Callback received with missing code or state.");
     return res.redirect(
       `/dashboard?error=${encodeURIComponent("Missing authorization code or state parameter.")}#accounts`
     );
   }
 
+  // 3. Validate state against server-side session (CSRF protection)
+  if (!sessionState || sessionState !== state) {
+    clearSessionOAuth();
+    console.error(
+      "[OAuth Diagnostics]",
+      JSON.stringify({
+        stage: "STAGE_D_SESSION_STATE_MISMATCH",
+        timestamp: new Date().toISOString(),
+        hasSessionState: Boolean(sessionState),
+        stateMatchedSession: false,
+      })
+    );
+    const mismatchMsg = !sessionState
+      ? "OAuth session state was missing on callback. Ensure you start and complete authorization on the exact same host and browser as your callback URL."
+      : "Security state verification failed (session mismatch). Please initiate a new X connection.";
+    return res.redirect(
+      `/dashboard?error=${encodeURIComponent(mismatchMsg)}#accounts`
+    );
+  }
+
   try {
-    // 3. Find and validate state in the database
+    // 4. Find and validate state in the database
     const oauthRecord = await OAuthState.findOne({ state });
 
     if (!oauthRecord) {
-      console.error(`[OAuth Diagnostics] State not found or expired. Received: ${state.substring(0, 8)}...`);
+      clearSessionOAuth();
+      console.error("[OAuth Diagnostics] State record not found in database.");
       return res.redirect(
         `/dashboard?error=${encodeURIComponent("Authorization request timed out or state is invalid. Please try connecting again.")}#accounts`
       );
     }
 
     if (oauthRecord.used) {
-      console.warn(`[OAuth Diagnostics] Replay attack prevented: State ${state.substring(0, 8)}... was already used.`);
+      clearSessionOAuth();
+      console.warn("[OAuth Diagnostics] Replay attack prevented: state was already used.");
       return res.redirect(
         `/dashboard?error=${encodeURIComponent("This authorization link has already been used. Please initiate a new connection.")}#accounts`
       );
     }
 
     if (oauthRecord.expiresAt < new Date()) {
-      console.warn(`[OAuth Diagnostics] State ${state.substring(0, 8)}... has expired.`);
+      clearSessionOAuth();
+      console.warn("[OAuth Diagnostics] Authorization state has expired.");
       return res.redirect(
         `/dashboard?error=${encodeURIComponent("Authorization session has expired. Please try connecting again.")}#accounts`
       );
     }
 
-    // Mark state as consumed immediately (Atomic replay prevention)
-    oauthRecord.used = true;
-    await oauthRecord.save();
+    // Atomically mark state as consumed (prevents concurrent replay races)
+    const consumedRecord = await OAuthState.findOneAndUpdate(
+      { _id: oauthRecord._id, used: false },
+      { $set: { used: true } },
+      { new: true }
+    );
 
-    // 4. Resolve authenticated user context
+    if (!consumedRecord) {
+      clearSessionOAuth();
+      return res.redirect(
+        `/dashboard?error=${encodeURIComponent("This authorization link has already been consumed. Please initiate a new connection.")}#accounts`
+      );
+    }
+
+    const codeVerifier = req.session.oauthCodeVerifier || consumedRecord.codeVerifier;
+    clearSessionOAuth();
+
+    // 5. Resolve authenticated user context
     let authenticatedUser = req.user;
-    if (!authenticatedUser && oauthRecord.userId) {
-      authenticatedUser = await User.findById(oauthRecord.userId);
+    if (!authenticatedUser && consumedRecord.userId) {
+      authenticatedUser = await User.findById(consumedRecord.userId);
       if (authenticatedUser && authenticatedUser.status === "active") {
         req.user = authenticatedUser;
         req.session.userId = authenticatedUser._id;
@@ -149,23 +246,50 @@ async function oauthCallback(req, res) {
       );
     }
 
-    // Clear session-level OAuth state
-    req.session.oauthState = null;
-    req.session.oauthCodeVerifier = null;
-
-    // 5. Exchange authorization code for tokens using PKCE verifier
-    console.log(`[OAuth Diagnostics] Exchanging code for tokens with PKCE verifier...`);
+    // 6. Exchange authorization code for tokens using PKCE verifier
+    console.log(
+      "[OAuth Diagnostics]",
+      JSON.stringify({
+        stage: "STAGE_E_TOKEN_EXCHANGE_START",
+        timestamp: new Date().toISOString(),
+        tokenEndpoint: xApiV2.X_TOKEN_URL,
+        applicationType: xApiV2.getClientType(),
+        callbackUrl: consumedRecord.redirectUri,
+      })
+    );
     const tokens = await xApiV2.exchangeCodeForTokens(
       code,
-      oauthRecord.codeVerifier,
-      oauthRecord.redirectUri
+      codeVerifier,
+      consumedRecord.redirectUri
     );
-    console.log(`[OAuth Diagnostics] Token exchange succeeded. Scopes granted: ${tokens.scope || "default"}`);
+    console.log(
+      "[OAuth Diagnostics]",
+      JSON.stringify({
+        stage: "STAGE_E_TOKEN_EXCHANGE_SUCCESS",
+        timestamp: new Date().toISOString(),
+        scopesGranted: tokens.scope || "default",
+        hasRefreshToken: Boolean(tokens.refreshToken),
+      })
+    );
 
-    // 6. Verify X Identity by calling GET /2/users/me
-    console.log(`[OAuth Diagnostics] Verifying identity via X API v2 /users/me...`);
+    // 7. Verify X Identity by calling GET /2/users/me
+    console.log(
+      "[OAuth Diagnostics]",
+      JSON.stringify({
+        stage: "STAGE_F_IDENTITY_VERIFY_START",
+        timestamp: new Date().toISOString(),
+        endpoint: `${xApiV2.X_API_BASE}/users/me`,
+      })
+    );
     const xUser = await xApiV2.getAuthenticatedUser(tokens.accessToken);
-    console.log(`[OAuth Diagnostics] Identity verified: @${xUser.username} (ID: ${xUser.id})`);
+    console.log(
+      "[OAuth Diagnostics]",
+      JSON.stringify({
+        stage: "STAGE_F_IDENTITY_VERIFY_SUCCESS",
+        timestamp: new Date().toISOString(),
+        username: xUser.username,
+      })
+    );
 
     // 7. Store / Reconnect ConnectedXAccount in database with AES-256-GCM encrypted tokens
     let account = await ConnectedXAccount.findOne({
@@ -498,10 +622,22 @@ async function getIntegrationDiagnostics(req, res) {
   try {
     const activeAccount = req.activeXAccount;
     const diagnostics = await checkIntegrationStatus(activeAccount);
+    const oauth2Config = xApiV2.getOAuthConfigDiagnostics();
 
     return res.json({
       success: true,
-      diagnostics,
+      diagnostics: {
+        ...diagnostics,
+        oauth2Config,
+        portalChecklist: [
+          "Ensure the App is attached to a Project (not a Standalone App) in developer.x.com.",
+          "Under User authentication settings, enable OAuth 2.0.",
+          `Verify App type matches client auth (${oauth2Config.applicationType === "confidential" ? "Web App, Automated App or Bot (Confidential Client)" : "Native App (Public Client)"}).`,
+          "Set App permissions to 'Read and write' (required for tweet.write scope).",
+          `Register Callback URI character-for-character as: ${oauth2Config.callbackUrl}`,
+          "Ensure a valid Website URL is configured (not blank) and App/Project is Active (not suspended or restricted).",
+        ],
+      },
     });
   } catch (err) {
     console.error("[X Accounts Controller] getIntegrationDiagnostics error:", err);

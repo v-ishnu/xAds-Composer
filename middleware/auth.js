@@ -6,7 +6,7 @@ const ConnectedXAccount = require("../models/connectedXAccount");
  */
 async function requireAuth(req, res, next) {
   if (!req.session || !req.session.userId) {
-    if (req.xhr || req.headers.accept?.includes("application/json") || req.path.startsWith("/api/")) {
+    if (req.xhr || req.headers.accept?.includes("application/json") || req.originalUrl.startsWith("/api/")) {
       return res.status(401).json({
         success: false,
         error: "Authentication required",

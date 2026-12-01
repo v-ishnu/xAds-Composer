@@ -9,11 +9,15 @@ const X_API_BASE = "https://api.x.com/2";
 
 // Default scopes according to official X API v2 documentation
 // Do NOT include unapproved ads.read / ads.write by default for standard developer apps
-const DEFAULT_SCOPES = (
-  process.env.X_OAUTH_SCOPES || "users.read tweet.read tweet.write offline.access"
-)
-  .split(/[,\s]+/)
-  .filter(Boolean);
+function getConfiguredScopes() {
+  return (
+    process.env.X_OAUTH_SCOPES || "users.read tweet.read tweet.write offline.access"
+  )
+    .split(/[,\s]+/)
+    .filter(Boolean);
+}
+
+const DEFAULT_SCOPES = getConfiguredScopes();
 
 /**
  * Base64-URL encoder for PKCE (RFC 7636)
@@ -40,14 +44,21 @@ function generatePkcePair() {
 }
 
 /**
- * Generates cryptographically secure random state parameter for CSRF protection
+ * Generates cryptographically secure random URL-safe state parameter for CSRF protection
  */
 function generateState() {
-  return crypto.randomBytes(24).toString("hex");
+  return crypto.randomBytes(32).toString("base64url");
 }
 
 /**
- * Resolves the configured callback/redirect URI from environment
+ * Determines client authentication type based on X_CLIENT_SECRET presence
+ */
+function getClientType() {
+  return process.env.X_CLIENT_SECRET ? "confidential" : "public";
+}
+
+/**
+ * Resolves the configured callback/redirect URI from environment without silent normalization
  */
 function getRedirectUri(customRedirectUri = null) {
   return (
@@ -59,31 +70,71 @@ function getRedirectUri(customRedirectUri = null) {
 }
 
 /**
- * Constructs the official X OAuth 2.0 PKCE Authorization URL
+ * Constructs the official X OAuth 2.0 PKCE Authorization URL using RFC 3986 (%20) encoding
  * Endpoint: https://x.com/i/oauth2/authorize
  */
 function getAuthorizationUrl(state, codeChallenge, customRedirectUri = null, customScopes = null) {
   const clientId = process.env.X_CLIENT_ID;
   const redirectUri = getRedirectUri(customRedirectUri);
-  const scopes = customScopes || DEFAULT_SCOPES;
+  const scopes =
+    customScopes !== null && customScopes !== undefined
+      ? customScopes
+      : getConfiguredScopes();
 
   if (!clientId) {
     throw new Error(
       "X_CLIENT_ID is not configured. Please set X_CLIENT_ID in your environment or Admin Settings."
     );
   }
+  if (!redirectUri) {
+    throw new Error("X_CALLBACK_URL / X_REDIRECT_URI is not configured.");
+  }
+  if (!state) {
+    throw new Error("OAuth state parameter is required.");
+  }
+  if (!codeChallenge) {
+    throw new Error("PKCE code_challenge parameter is required.");
+  }
+  if (!scopes || scopes.length === 0) {
+    throw new Error("At least one OAuth 2.0 scope is required.");
+  }
 
-  const params = new URLSearchParams({
-    response_type: "code",
-    client_id: clientId,
-    redirect_uri: redirectUri,
-    scope: scopes.join(" "),
-    state: state,
-    code_challenge: codeChallenge,
-    code_challenge_method: "S256",
-  });
+  const queryParams = [
+    ["response_type", "code"],
+    ["client_id", clientId],
+    ["redirect_uri", redirectUri],
+    ["scope", scopes.join(" ")],
+    ["state", state],
+    ["code_challenge", codeChallenge],
+    ["code_challenge_method", "S256"],
+  ]
+    .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value)}`)
+    .join("&");
 
-  return `${X_AUTH_BASE}?${params.toString()}`;
+  return `${X_AUTH_BASE}?${queryParams}`;
+}
+
+/**
+ * Safe OAuth 2.0 configuration diagnostics (never exposes secrets)
+ */
+function getOAuthConfigDiagnostics() {
+  const envCallback = process.env.X_CALLBACK_URL || "";
+  const envRedirect = process.env.X_REDIRECT_URI || "";
+  const effectiveCallback = getRedirectUri();
+
+  return {
+    authorizationEndpoint: X_AUTH_BASE,
+    tokenEndpoint: X_TOKEN_URL,
+    userInfoEndpoint: `${X_API_BASE}/users/me`,
+    applicationType: getClientType(),
+    clientIdConfigured: Boolean(process.env.X_CLIENT_ID),
+    clientSecretConfigured: Boolean(process.env.X_CLIENT_SECRET),
+    callbackUrl: effectiveCallback,
+    envCallbackMismatch: Boolean(envCallback && envRedirect && envCallback !== envRedirect),
+    scopes: getConfiguredScopes(),
+    pkceChallengeMethod: "S256",
+    stateValidation: "session+mongodb",
+  };
 }
 
 /**
@@ -303,7 +354,10 @@ module.exports = {
   X_AUTH_BASE,
   X_TOKEN_URL,
   X_API_BASE,
+  getConfiguredScopes,
+  getClientType,
   getRedirectUri,
+  getOAuthConfigDiagnostics,
   generatePkcePair,
   generateState,
   getAuthorizationUrl,

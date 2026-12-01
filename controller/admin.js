@@ -394,7 +394,9 @@ async function getPlatformSettings(req, res) {
     const settings = {
       X_CLIENT_ID: process.env.X_CLIENT_ID ? `${process.env.X_CLIENT_ID.substring(0, 6)}...` : "",
       X_CLIENT_SECRET_SET: Boolean(process.env.X_CLIENT_SECRET),
+      X_CALLBACK_URL: process.env.X_CALLBACK_URL || process.env.X_REDIRECT_URI || "",
       X_REDIRECT_URI: process.env.X_REDIRECT_URI || "",
+      X_OAUTH_SCOPES: process.env.X_OAUTH_SCOPES || "users.read tweet.read tweet.write offline.access",
       X_ADS_CONSUMER_KEY_SET: Boolean(process.env.X_ADS_CONSUMER_KEY),
       X_ADS_CONSUMER_SECRET_SET: Boolean(process.env.X_ADS_CONSUMER_SECRET),
       SUPER_ADMIN_EMAIL: process.env.SUPER_ADMIN_EMAIL || "",
@@ -420,6 +422,9 @@ async function updatePlatformSettings(req, res) {
     for (const [key, val] of Object.entries(updates)) {
       if (val !== undefined && val !== "") {
         process.env[key] = val;
+        if (key === "X_REDIRECT_URI") {
+          process.env.X_CALLBACK_URL = val;
+        }
         await PlatformSetting.setSetting(
           key,
           val,
