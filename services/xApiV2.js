@@ -1,6 +1,10 @@
 const crypto = require("crypto");
 const axios = require("axios");
-require("dotenv").config();
+if (typeof WebSocketPair === "undefined") {
+  try {
+    require("dotenv").config();
+  } catch (_) {}
+}
 
 // Official X OAuth 2.0 & API v2 Endpoints
 const X_AUTH_BASE = "https://x.com/i/oauth2/authorize";

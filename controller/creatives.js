@@ -5,23 +5,35 @@ const Creative = require("../models/creative");
 const ConnectedXAccount = require("../models/connectedXAccount");
 const AdvertisingAccount = require("../models/advertisingAccount");
 
-// Ensure upload directory exists
-const uploadDir = path.join(__dirname, "..", "public", "uploads");
-if (!fs.existsSync(uploadDir)) {
-  fs.mkdirSync(uploadDir, { recursive: true });
-}
+const isCloudflareWorkers =
+  typeof WebSocketPair !== "undefined" ||
+  (typeof navigator !== "undefined" &&
+    typeof navigator.userAgent === "string" &&
+    navigator.userAgent.includes("Cloudflare-Workers"));
 
-// Multer storage configuration
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => {
-    cb(null, uploadDir);
-  },
-  filename: (req, file, cb) => {
-    const ext = path.extname(file.originalname);
-    const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
-    cb(null, `creative-${uniqueSuffix}${ext}`);
-  },
-});
+let storage;
+if (isCloudflareWorkers) {
+  storage = multer.memoryStorage();
+} else {
+  const uploadDir = path.join(__dirname, "..", "public", "uploads");
+  try {
+    if (!fs.existsSync(uploadDir)) {
+      fs.mkdirSync(uploadDir, { recursive: true });
+    }
+    storage = multer.diskStorage({
+      destination: (req, file, cb) => {
+        cb(null, uploadDir);
+      },
+      filename: (req, file, cb) => {
+        const ext = path.extname(file.originalname);
+        const uniqueSuffix = Date.now() + "-" + Math.round(Math.random() * 1e9);
+        cb(null, `creative-${uniqueSuffix}${ext}`);
+      },
+    });
+  } catch (_) {
+    storage = multer.memoryStorage();
+  }
+}
 
 const fileFilter = (req, file, cb) => {
   if (
@@ -119,13 +131,26 @@ async function handleMediaUpload(req, res) {
   }
 
   const mediaType = req.file.mimetype.startsWith("video/") ? "video" : "image";
-  const mediaUrl = `/uploads/${req.file.filename}`;
+  let mediaUrl;
+
+  if (req.file.filename) {
+    mediaUrl = `/uploads/${req.file.filename}`;
+  } else if (req.file.buffer) {
+    if (req.file.size > 2 * 1024 * 1024) {
+      return res.status(501).json({
+        success: false,
+        error:
+          "Media files larger than 2 MB require Cloudflare R2 object storage when deployed on Workers.",
+      });
+    }
+    mediaUrl = `data:${req.file.mimetype};base64,${req.file.buffer.toString("base64")}`;
+  }
 
   return res.json({
     success: true,
     file: {
       originalName: req.file.originalname,
-      filename: req.file.filename,
+      filename: req.file.filename || req.file.originalname,
       mediaUrl,
       mediaType,
       size: req.file.size,

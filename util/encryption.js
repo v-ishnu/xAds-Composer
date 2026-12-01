@@ -1,5 +1,9 @@
 const crypto = require("crypto");
-require("dotenv").config();
+if (typeof WebSocketPair === "undefined") {
+  try {
+    require("dotenv").config();
+  } catch (_) {}
+}
 
 const ALGORITHM = "aes-256-gcm";
 const IV_LENGTH = 12; // Recommended IV length for GCM is 96 bits (12 bytes)
