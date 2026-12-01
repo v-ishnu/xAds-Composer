@@ -22,6 +22,8 @@ const appState = {
 
 document.addEventListener("DOMContentLoaded", async () => {
   setupNavigation();
+  setupMobileDrawer();
+  setupAppearanceToggle();
   setupAccountSwitcher();
   setupModals();
   setupComposerIntegration();
@@ -45,14 +47,19 @@ function showNotification(type, message) {
 
   const toast = document.createElement("div");
   toast.className = `toast ${type}`;
-  const icon = type === "success" ? "✓" : "⚠️";
+  const icon =
+    type === "success"
+      ? '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></svg>'
+      : '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>';
 
   toast.innerHTML = `
     <div style="display: flex; align-items: center; gap: 8px;">
-      <span style="font-weight: bold; font-size: 15px;">${icon}</span>
+      <span style="display: inline-flex; align-items: center; flex-shrink: 0;">${icon}</span>
       <span>${message}</span>
     </div>
-    <button class="toast-close" title="Dismiss">✕</button>
+    <button class="toast-close" type="button" title="Dismiss" aria-label="Dismiss notification">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+    </button>
   `;
 
   toast.querySelector(".toast-close").addEventListener("click", () => {
@@ -143,8 +150,99 @@ function setupNavigation() {
   });
 }
 
+function openMobileDrawer() {
+  const sidebar = document.getElementById("appSidebar");
+  const backdrop = document.getElementById("sidebarBackdrop");
+  const toggleBtn = document.getElementById("mobileNavToggle");
+  if (sidebar) sidebar.classList.add("open");
+  if (backdrop) backdrop.classList.add("show");
+  if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "true");
+}
+
+function closeMobileDrawer() {
+  const sidebar = document.getElementById("appSidebar");
+  const backdrop = document.getElementById("sidebarBackdrop");
+  const toggleBtn = document.getElementById("mobileNavToggle");
+  if (sidebar) sidebar.classList.remove("open");
+  if (backdrop) backdrop.classList.remove("show");
+  if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "false");
+}
+
+function setupMobileDrawer() {
+  const toggleBtn = document.getElementById("mobileNavToggle");
+  const closeBtn = document.getElementById("mobileSidebarCloseBtn");
+  const backdrop = document.getElementById("sidebarBackdrop");
+
+  toggleBtn?.addEventListener("click", () => {
+    const sidebar = document.getElementById("appSidebar");
+    if (sidebar && sidebar.classList.contains("open")) {
+      closeMobileDrawer();
+    } else {
+      openMobileDrawer();
+    }
+  });
+
+  closeBtn?.addEventListener("click", closeMobileDrawer);
+  backdrop?.addEventListener("click", closeMobileDrawer);
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeMobileDrawer();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (window.innerWidth > 767) {
+      closeMobileDrawer();
+    }
+  });
+}
+
+function applyColorSchemePreference(choice) {
+  const normalized = choice === "light" || choice === "dark" ? choice : "system";
+  const meta = document.querySelector('meta[name="color-scheme"]');
+  if (meta) {
+    meta.setAttribute("content", normalized === "system" ? "light dark" : normalized);
+  }
+  document.querySelectorAll(".theme-option-btn").forEach((btn) => {
+    const active = btn.getAttribute("data-theme-choice") === normalized;
+    btn.setAttribute("aria-pressed", active ? "true" : "false");
+  });
+}
+
+function setupAppearanceToggle() {
+  let saved = "system";
+  try {
+    const stored = localStorage.getItem("color-scheme");
+    if (stored === "light" || stored === "dark") saved = stored;
+  } catch (e) {}
+
+  applyColorSchemePreference(saved);
+
+  document.querySelectorAll(".theme-option-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const choice = btn.getAttribute("data-theme-choice") || "system";
+      try {
+        if (choice === "system") {
+          localStorage.removeItem("color-scheme");
+        } else {
+          localStorage.setItem("color-scheme", choice);
+        }
+      } catch (e) {}
+      applyColorSchemePreference(choice);
+    });
+  });
+
+  window.addEventListener("storage", (e) => {
+    if (e.key === "color-scheme") {
+      applyColorSchemePreference(e.newValue === "light" || e.newValue === "dark" ? e.newValue : "system");
+    }
+  });
+}
+
 function switchTab(tabId) {
   appState.activeTab = tabId;
+  closeMobileDrawer();
 
   // Update nav buttons
   document.querySelectorAll(".nav-item").forEach((btn) => {
@@ -227,7 +325,7 @@ async function startConnectOAuth() {
   buttons.forEach((btn) => {
     btn.disabled = true;
     btn.dataset.prevHtml = btn.innerHTML;
-    btn.innerHTML = `<span style="display:inline-block; animation: spin 1s infinite linear;">⟳</span> Connecting to 𝕏...`;
+    btn.innerHTML = `<svg class="icon-spin" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg> <span>Connecting to 𝕏...</span>`;
   });
 
   try {
@@ -303,7 +401,7 @@ function renderAccountSwitcher() {
         <div style="font-size: 13px; font-weight: 700;">@${acc.username}</div>
         <div style="font-size: 11px; color: var(--text-secondary);">${acc.displayName || ""}</div>
       </div>
-      ${acc.isActive ? '<span class="check">✓</span>' : ""}
+      ${acc.isActive ? '<span class="check" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>' : ""}
     `;
     item.addEventListener("click", () => selectAccount(acc._id));
     listEl.appendChild(item);
@@ -328,10 +426,13 @@ function renderAccountsGrid() {
   if (appState.accounts.length === 0) {
     grid.innerHTML = `
       <div class="empty-state-box content-card" style="grid-column: 1 / -1;">
-        <span class="empty-icon">𝕏</span>
+        <span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg></span>
         <h3 class="empty-title">No 𝕏 Accounts Connected</h3>
         <p class="empty-subtitle">Connect your official X accounts to begin creating campaigns, publishing posts, and managing ads.</p>
-        <button class="btn btn-accent" onclick="startConnectOAuth()" style="margin-top: 10px;">＋ Connect Your First Account</button>
+        <button class="btn btn-accent" type="button" onclick="startConnectOAuth()" style="margin-top: 10px;">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          <span>Connect Your First Account</span>
+        </button>
       </div>
     `;
     return;
@@ -373,12 +474,18 @@ function renderAccountsGrid() {
       <div class="account-card-actions">
         ${
           !acc.isActive
-            ? `<button class="btn btn-sm btn-outline" onclick="selectAccount('${acc._id}')">Make Active</button>`
+            ? `<button class="btn btn-sm btn-outline" type="button" onclick="selectAccount('${acc._id}')">Make Active</button>`
             : ""
         }
-        <button class="btn btn-sm btn-outline" onclick="syncAccount('${acc._id}')" title="Synchronize profile & ad accounts">↻ Sync</button>
-        <button class="btn btn-sm btn-outline" onclick="startConnectOAuth()" title="Reconnect / Refresh authorization">⚡ Reconnect</button>
-        <button class="btn btn-sm btn-danger-outline" onclick="disconnectAccount('${acc._id}', '${acc.username}')">Disconnect</button>
+        <button class="btn btn-sm btn-outline" type="button" onclick="syncAccount('${acc._id}')" title="Synchronize profile & ad accounts">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <span>Sync</span>
+        </button>
+        <button class="btn btn-sm btn-outline" type="button" onclick="startConnectOAuth()" title="Reconnect / Refresh authorization">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>Reconnect</span>
+        </button>
+        <button class="btn btn-sm btn-danger-outline" type="button" onclick="disconnectAccount('${acc._id}', '${acc.username}')">Disconnect</button>
       </div>
     `;
 
@@ -445,7 +552,7 @@ async function loadDiagnostics() {
     if (!d.hasAppCredentials) {
       container.innerHTML = `
         <div class="diagnostic-banner error">
-          <span class="diagnostic-icon">⚠️</span>
+          <span class="diagnostic-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
           <div class="diagnostic-content">
             <div class="diagnostic-title">Official X API Credentials Required</div>
             <div class="diagnostic-msg">
@@ -457,7 +564,7 @@ async function loadDiagnostics() {
     } else if (!d.accountConnected) {
       container.innerHTML = `
         <div class="diagnostic-banner warning">
-          <span class="diagnostic-icon">ℹ️</span>
+          <span class="diagnostic-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
           <div class="diagnostic-content">
             <div class="diagnostic-title">Connect an 𝕏 Account</div>
             <div class="diagnostic-msg">
@@ -469,7 +576,7 @@ async function loadDiagnostics() {
     } else if (d.error) {
       container.innerHTML = `
         <div class="diagnostic-banner warning">
-          <span class="diagnostic-icon">⚡</span>
+          <span class="diagnostic-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
           <div class="diagnostic-content">
             <div class="diagnostic-title">X Ads API Integration Status: ${d.error}</div>
             <div class="diagnostic-msg">${d.actionableGuidance || "Please verify your X Ads privileges."}</div>
@@ -508,11 +615,11 @@ async function loadOverviewData() {
           .map(
             (c) => `
           <tr>
-            <td style="font-weight: 700;">${c.name}</td>
-            <td>${c.objective}</td>
-            <td>$${(c.dailyBudgetAmountLocalMicro / 1000000).toFixed(2)}</td>
-            <td><span class="badge-status ${c.status.toLowerCase()}">${c.status}</span></td>
-            <td><span class="badge-status active">LIVE SYNC</span></td>
+            <td data-label="Campaign Name" style="font-weight: 700;">${c.name}</td>
+            <td data-label="Objective">${c.objective}</td>
+            <td data-label="Daily Budget">$${(c.dailyBudgetAmountLocalMicro / 1000000).toFixed(2)}</td>
+            <td data-label="Status"><span class="badge-status ${c.status.toLowerCase()}">${c.status}</span></td>
+            <td data-label="Freshness"><span class="badge-status active">LIVE SYNC</span></td>
           </tr>
         `
           )
@@ -540,7 +647,7 @@ async function loadAdAccounts() {
       tbody.innerHTML = `
         <tr>
           <td colspan="7" class="empty-state-box">
-            <span class="empty-icon">💼</span>
+            <span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg></span>
             <div class="empty-title">No Advertising Accounts Found</div>
             <div class="empty-subtitle">Click "Refresh from X Ads" to query official advertiser accounts, or ensure your developer app has approved Ads API privileges.</div>
           </td>
@@ -553,14 +660,14 @@ async function loadAdAccounts() {
       .map(
         (a) => `
       <tr>
-        <td style="font-weight: 700;">${a.accountName}</td>
-        <td><code>${a.xAdsAccountId}</code></td>
-        <td>@${a.connectedXAccountId?.username || "unlinked"}</td>
-        <td>${a.currency}</td>
-        <td>${a.timezone}</td>
-        <td><span class="badge-status ${a.approvalStatus.toLowerCase()}">${a.approvalStatus}</span></td>
-        <td>
-          <button class="btn btn-sm btn-outline" onclick="selectAdAccount('${a._id}')">Select Active</button>
+        <td data-label="Account Name" style="font-weight: 700;">${a.accountName}</td>
+        <td data-label="X Ads ID"><code>${a.xAdsAccountId}</code></td>
+        <td data-label="Connected Handle">@${a.connectedXAccountId?.username || "unlinked"}</td>
+        <td data-label="Currency">${a.currency}</td>
+        <td data-label="Timezone">${a.timezone}</td>
+        <td data-label="Approval Status"><span class="badge-status ${a.approvalStatus.toLowerCase()}">${a.approvalStatus}</span></td>
+        <td data-label="Actions">
+          <button class="btn btn-sm btn-outline" type="button" onclick="selectAdAccount('${a._id}')">Select Active</button>
         </td>
       </tr>
     `
@@ -607,7 +714,7 @@ async function loadCampaigns() {
       tbody.innerHTML = `
         <tr>
           <td colspan="7" class="empty-state-box">
-            <span class="empty-icon">🚀</span>
+            <span class="empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg></span>
             <div class="empty-title">No Campaigns Found</div>
             <div class="empty-subtitle">Create your first ad campaign with our guided 6-step wizard.</div>
           </td>
@@ -624,14 +731,14 @@ async function loadCampaigns() {
 
         return `
         <tr>
-          <td style="font-weight: 700;">${c.name}</td>
-          <td>${c.objective}</td>
-          <td>$${(c.dailyBudgetAmountLocalMicro / 1000000).toFixed(2)}</td>
-          <td><span class="badge-status ${c.status.toLowerCase()}">${c.status}</span></td>
-          <td>${new Date(c.startTime).toLocaleDateString()}</td>
-          <td><code>${c.externalCampaignId || "Pending / Local"}</code></td>
-          <td>
-            <button class="btn btn-sm btn-outline" onclick="toggleCampaignStatus('${c._id}', '${toggleAction}')">${toggleLabel}</button>
+          <td data-label="Name" style="font-weight: 700;">${c.name}</td>
+          <td data-label="Objective">${c.objective}</td>
+          <td data-label="Budget / Day">$${(c.dailyBudgetAmountLocalMicro / 1000000).toFixed(2)}</td>
+          <td data-label="Status"><span class="badge-status ${c.status.toLowerCase()}">${c.status}</span></td>
+          <td data-label="Start Date">${new Date(c.startTime).toLocaleDateString()}</td>
+          <td data-label="External ID"><code>${c.externalCampaignId || "Pending / Local"}</code></td>
+          <td data-label="Actions">
+            <button class="btn btn-sm btn-outline" type="button" onclick="toggleCampaignStatus('${c._id}', '${toggleAction}')">${toggleLabel}</button>
           </td>
         </tr>
       `;
@@ -672,13 +779,13 @@ async function loadLineItems() {
       .map(
         (i) => `
       <tr>
-        <td style="font-weight: 700;">${i.name}</td>
-        <td>${i.campaignId?.name || "Unassigned"}</td>
-        <td>$${(i.bidAmountLocalMicro / 1000000).toFixed(2)}</td>
-        <td>${i.bidStrategy}</td>
-        <td>${i.billingEvent}</td>
-        <td>${i.placements?.join(", ") || "All"}</td>
-        <td><span class="badge-status ${i.status.toLowerCase()}">${i.status}</span></td>
+        <td data-label="Ad Group Name" style="font-weight: 700;">${i.name}</td>
+        <td data-label="Campaign">${i.campaignId?.name || "Unassigned"}</td>
+        <td data-label="Bid Amount">$${(i.bidAmountLocalMicro / 1000000).toFixed(2)}</td>
+        <td data-label="Strategy">${i.bidStrategy}</td>
+        <td data-label="Billing Event">${i.billingEvent}</td>
+        <td data-label="Placements">${i.placements?.join(", ") || "All"}</td>
+        <td data-label="Status"><span class="badge-status ${i.status.toLowerCase()}">${i.status}</span></td>
       </tr>
     `
       )
@@ -709,15 +816,15 @@ async function loadCreatives() {
       .map(
         (c) => `
       <tr>
-        <td style="font-weight: 700;">${c.name}</td>
-        <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${c.text}</td>
-        <td>${c.destinationUrl ? `<a href="${c.destinationUrl}" target="_blank" style="color: var(--accent-blue);">${c.headline || c.destinationUrl}</a>` : "None"}</td>
-        <td>${c.mediaUrl ? `<img src="${c.mediaUrl}" style="width: 36px; height: 36px; object-fit: cover; border-radius: 6px;">` : "Text Only"}</td>
-        <td>
+        <td data-label="Creative Name" style="font-weight: 700;">${c.name}</td>
+        <td data-label="Text" style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${c.text}</td>
+        <td data-label="Headline & URL">${c.destinationUrl ? `<a href="${c.destinationUrl}" target="_blank" style="color: var(--text-primary); text-decoration: underline;">${c.headline || c.destinationUrl}</a>` : "None"}</td>
+        <td data-label="Media">${c.mediaUrl ? `<img src="${c.mediaUrl}" style="width: 36px; height: 36px; object-fit: cover; border-radius: 6px;">` : "Text Only"}</td>
+        <td data-label="Flags">
           ${c.promotedOnly ? '<span class="badge-status" style="font-size: 10px;">Promoted</span>' : ""}
-          ${c.madeWithAI ? '<span class="badge-status" style="font-size: 10px; background: rgba(147, 51, 234, 0.2); color: #c084fc;">AI</span>' : ""}
+          ${c.madeWithAI ? '<span class="badge-status" style="font-size: 10px; border: 1px solid var(--border-strong); color: var(--text-secondary);">AI</span>' : ""}
         </td>
-        <td><span class="badge-status ${c.status.toLowerCase()}">${c.status}</span></td>
+        <td data-label="Status"><span class="badge-status ${c.status.toLowerCase()}">${c.status}</span></td>
       </tr>
     `
       )
@@ -744,7 +851,7 @@ async function loadAnalytics() {
     if (data.dataStatus === "EMPTY_STATE" || data.dataStatus === "NO_ACTIVE_PUBLISHED_CAMPAIGNS") {
       notice.innerHTML = `
         <div class="diagnostic-banner warning" style="margin-bottom: 20px;">
-          <span class="diagnostic-icon">ℹ️</span>
+          <span class="diagnostic-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg></span>
           <div class="diagnostic-content">
             <div class="diagnostic-title">Analytics Notice</div>
             <div class="diagnostic-msg">${data.message}</div>
@@ -762,14 +869,14 @@ async function loadAnalytics() {
       .map(
         (m) => `
       <tr>
-        <td style="font-weight: 700;">${m.name}</td>
-        <td>${m.spend}</td>
-        <td>${m.impressions.toLocaleString()}</td>
-        <td>${m.engagements ? m.engagements.toLocaleString() : "0"}</td>
-        <td>${m.clicks.toLocaleString()}</td>
-        <td>${m.ctr || "0.00%"}</td>
-        <td><span class="badge-status ${m.status.toLowerCase()}">${m.status}</span></td>
-        <td><span class="badge-status ${m.freshness === "FINALIZED" ? "finalized" : "pending"}">${m.freshness}</span></td>
+        <td data-label="Campaign" style="font-weight: 700;">${m.name}</td>
+        <td data-label="Spend">${m.spend}</td>
+        <td data-label="Impressions">${m.impressions.toLocaleString()}</td>
+        <td data-label="Engagements">${m.engagements ? m.engagements.toLocaleString() : "0"}</td>
+        <td data-label="Clicks">${m.clicks.toLocaleString()}</td>
+        <td data-label="CTR">${m.ctr || "0.00%"}</td>
+        <td data-label="Status"><span class="badge-status ${m.status.toLowerCase()}">${m.status}</span></td>
+        <td data-label="Data Freshness"><span class="badge-status ${m.freshness === "FINALIZED" ? "finalized" : "pending"}">${m.freshness}</span></td>
       </tr>
     `
       )
@@ -802,13 +909,13 @@ async function loadDrafts() {
       .map(
         (d) => `
       <tr>
-        <td style="font-weight: 700;">${d.name}</td>
-        <td style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${d.text}</td>
-        <td>${d.destinationUrl || "None"}</td>
-        <td>@${d.connectedXAccountId?.username || "current"}</td>
-        <td>${new Date(d.updatedAt).toLocaleDateString()}</td>
-        <td>
-          <button class="btn btn-sm btn-outline" onclick="loadDraftIntoComposer('${d.text.replace(/'/g, "\\'")}', '${(d.destinationUrl || "").replace(/'/g, "\\'")}', '${(d.headline || "").replace(/'/g, "\\'")}')">Edit in Composer</button>
+        <td data-label="Draft Title" style="font-weight: 700;">${d.name}</td>
+        <td data-label="Text Excerpt" style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${d.text}</td>
+        <td data-label="Destination">${d.destinationUrl || "None"}</td>
+        <td data-label="Account">@${d.connectedXAccountId?.username || "current"}</td>
+        <td data-label="Last Saved">${new Date(d.updatedAt).toLocaleDateString()}</td>
+        <td data-label="Actions">
+          <button class="btn btn-sm btn-outline" type="button" onclick="loadDraftIntoComposer('${d.text.replace(/'/g, "\\'")}', '${(d.destinationUrl || "").replace(/'/g, "\\'")}', '${(d.headline || "").replace(/'/g, "\\'")}')">Edit in Composer</button>
         </td>
       </tr>
     `
@@ -990,7 +1097,7 @@ function showWizardStep(step) {
     nextBtn.textContent = "Confirm & Publish to 𝕏 Ads";
     populateWizardSummary();
   } else {
-    nextBtn.textContent = "Next Step →";
+    nextBtn.textContent = "Next Step";
   }
 }
 
@@ -1074,7 +1181,7 @@ function populateWizardSummary() {
   const postText = document.getElementById("wizardCreativeText").value;
 
   card.innerHTML = `
-    <div style="font-size: 15px; font-weight: 700; color: #fff;">${campName}</div>
+    <div style="font-size: 15px; font-weight: 700; color: var(--text-primary);">${campName}</div>
     <div class="detail-row"><span>Objective</span><span>${objective}</span></div>
     <div class="detail-row"><span>Daily Budget</span><span>$${parseFloat(dailyBudget).toFixed(2)} USD</span></div>
     <div class="detail-row"><span>Ad Group</span><span>${lineItem}</span></div>
@@ -1191,17 +1298,17 @@ async function loadAdminUsers() {
 
         return `
         <tr>
-          <td>
+          <td data-label="Name & Email">
             <div style="font-weight: 700;">${u.name}</div>
             <div style="font-size: 11px; color: var(--text-secondary);">${u.email}</div>
           </td>
-          <td><span class="user-role-badge">${u.role}</span></td>
-          <td><span class="badge-status ${u.status}">${u.status}</span></td>
-          <td>${u.connectedAccountsCount} connected</td>
-          <td>${new Date(u.createdAt).toLocaleDateString()}</td>
-          <td>
-            <button class="btn btn-sm btn-outline" onclick="updateUserStatus('${u._id}', '${toggleStatus}')">${toggleLabel}</button>
-            <button class="btn btn-sm btn-danger-outline" onclick="deleteUser('${u._id}', '${u.name}')">Delete</button>
+          <td data-label="Role"><span class="user-role-badge">${u.role}</span></td>
+          <td data-label="Status"><span class="badge-status ${u.status}">${u.status}</span></td>
+          <td data-label="𝕏 Accounts">${u.connectedAccountsCount} connected</td>
+          <td data-label="Joined">${new Date(u.createdAt).toLocaleDateString()}</td>
+          <td data-label="Actions">
+            <button class="btn btn-sm btn-outline" type="button" onclick="updateUserStatus('${u._id}', '${toggleStatus}')">${toggleLabel}</button>
+            <button class="btn btn-sm btn-danger-outline" type="button" onclick="deleteUser('${u._id}', '${u.name}')">Delete</button>
           </td>
         </tr>
       `;
@@ -1251,14 +1358,14 @@ async function loadAdminInvitations() {
       .map(
         (inv) => `
       <tr>
-        <td style="font-weight: 700;">${inv.email}</td>
-        <td><span class="badge-status ${inv.status}">${inv.status}</span></td>
-        <td>${inv.createdBy?.name || "Admin"}</td>
-        <td>${new Date(inv.expiresAt).toLocaleString()}</td>
-        <td>
+        <td data-label="Recipient Email" style="font-weight: 700;">${inv.email}</td>
+        <td data-label="Status"><span class="badge-status ${inv.status}">${inv.status}</span></td>
+        <td data-label="Issued By">${inv.createdBy?.name || "Admin"}</td>
+        <td data-label="Expires">${new Date(inv.expiresAt).toLocaleString()}</td>
+        <td data-label="Actions">
           ${
             inv.status === "pending"
-              ? `<button class="btn btn-sm btn-danger-outline" onclick="revokeInvitation('${inv._id}')">Revoke</button>`
+              ? `<button class="btn btn-sm btn-danger-outline" type="button" onclick="revokeInvitation('${inv._id}')">Revoke</button>`
               : `<span style="font-size: 11px; color: var(--text-muted);">-</span>`
           }
         </td>
@@ -1335,12 +1442,12 @@ async function loadAdminAuditLogs() {
       .map(
         (l) => `
       <tr>
-        <td style="font-size: 11px;">${new Date(l.createdAt).toLocaleString()}</td>
-        <td>${l.userEmail || "System"}</td>
-        <td><span class="user-role-badge" style="font-size: 9px;">${l.category}</span></td>
-        <td style="font-weight: 700;">${l.action}</td>
-        <td><code>${l.ipAddress || "local"}</code></td>
-        <td style="font-size: 11px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${JSON.stringify(l.details || {})}</td>
+        <td data-label="Timestamp" style="font-size: 11px;">${new Date(l.createdAt).toLocaleString()}</td>
+        <td data-label="User">${l.userEmail || "System"}</td>
+        <td data-label="Category"><span class="user-role-badge" style="font-size: 9px;">${l.category}</span></td>
+        <td data-label="Action" style="font-weight: 700;">${l.action}</td>
+        <td data-label="IP Address"><code>${l.ipAddress || "local"}</code></td>
+        <td data-label="Details" style="font-size: 11px; max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${JSON.stringify(l.details || {})}</td>
       </tr>
     `
       )

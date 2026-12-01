@@ -3,78 +3,122 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
   <title>Dashboard - 𝕏 Composer Ads Platform</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('color-scheme');
+        if (saved === 'light' || saved === 'dark') {
+          var meta = document.querySelector('meta[name="color-scheme"]');
+          if (meta) meta.setAttribute('content', saved);
+        }
+      } catch (e) {}
+    })();
+  </script>
 
-  <!-- Composer & Device Simulator Base Stylesheet (Preserved) -->
+  <!-- Shared Monochrome Design Tokens -->
+  <link rel="stylesheet" href="/css/tokens.css">
+
+  <!-- Composer & Device Simulator Base Stylesheet -->
   <link rel="stylesheet" href="/css/style.css">
 
-  <!-- SaaS Dashboard Stylesheet -->
+  <!-- Dashboard Layout & Theme Stylesheet -->
   <link rel="stylesheet" href="/css/dashboard.css">
 </head>
 <body class="dashboard-body">
 
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
   <!-- =========================================================
        SIDEBAR NAVIGATION
        ========================================================= -->
-  <aside class="app-sidebar">
+  <aside class="app-sidebar" id="appSidebar" aria-label="Workspace navigation">
     <div class="sidebar-header">
-      <div class="brand-logo">𝕏</div>
-      <div class="brand-info">
-        <span class="brand-title">Composer</span>
-        <span class="brand-subtitle">Ads Platform</span>
+      <div class="sidebar-brand-wrap">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+        </div>
+        <div class="brand-info">
+          <span class="brand-title">Composer</span>
+          <span class="brand-subtitle">Ads Platform</span>
+        </div>
       </div>
+      <button class="sidebar-close-mobile" id="mobileSidebarCloseBtn" type="button" aria-label="Close navigation menu">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+      </button>
     </div>
 
     <nav class="sidebar-nav">
       <div class="nav-section-title">Workspace</div>
 
       <button class="nav-item active" data-tab="tab-overview">
-        <span class="nav-icon">📊</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        </span>
         <span>Overview</span>
       </button>
 
       <button class="nav-item" data-tab="tab-accounts">
-        <span class="nav-icon">𝕏</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+        </span>
         <span>𝕏 Accounts</span>
       </button>
 
       <button class="nav-item" data-tab="tab-ad-accounts">
-        <span class="nav-icon">💼</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>
+        </span>
         <span>Ad Accounts</span>
       </button>
 
       <button class="nav-item" data-tab="tab-campaigns">
-        <span class="nav-icon">🚀</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 18-5v12L3 14v-3z"/><path d="M11.6 16.8a3 3 0 1 1-5.8-1.6"/></svg>
+        </span>
         <span>Campaigns</span>
       </button>
 
       <button class="nav-item" data-tab="tab-line-items">
-        <span class="nav-icon">📑</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7l10-5z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/></svg>
+        </span>
         <span>Ad Groups</span>
       </button>
 
       <button class="nav-item" data-tab="tab-creatives">
-        <span class="nav-icon">🎨</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+        </span>
         <span>Creatives</span>
       </button>
 
       <button class="nav-item" data-tab="tab-composer">
-        <span class="nav-icon">✍️</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"/></svg>
+        </span>
         <span>Post Composer</span>
       </button>
 
       <button class="nav-item" data-tab="tab-analytics">
-        <span class="nav-icon">📈</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+        </span>
         <span>Analytics</span>
       </button>
 
       <button class="nav-item" data-tab="tab-drafts">
-        <span class="nav-icon">📁</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+        </span>
         <span>Drafts</span>
       </button>
 
       <button class="nav-item" data-tab="tab-settings">
-        <span class="nav-icon">⚙️</span>
+        <span class="nav-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+        </span>
         <span>Settings</span>
       </button>
 
@@ -82,7 +126,9 @@
       <div id="adminNavSection" style="display: none;">
         <div class="nav-section-title">Administration</div>
         <button class="nav-item" data-tab="tab-admin">
-          <span class="nav-icon">🛡️</span>
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/></svg>
+          </span>
           <span>Admin Portal</span>
         </button>
       </div>
@@ -96,7 +142,9 @@
           <span class="user-role-badge" id="userRoleBadge">User</span>
         </div>
       </div>
-      <button class="logout-btn-icon" id="logoutBtn" title="Log out">⏻</button>
+      <button class="logout-btn-icon" id="logoutBtn" type="button" title="Log out" aria-label="Log out">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+      </button>
     </div>
   </aside>
 
@@ -106,30 +154,35 @@
   <main class="app-main">
     <header class="app-topbar">
       <div class="topbar-left">
+        <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="appSidebar">
+          <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+        </button>
         <h1 class="page-headline" id="pageHeadline">Overview</h1>
       </div>
 
       <div class="topbar-right">
         <!-- Active 𝕏 Account Switcher -->
         <div class="account-switcher-wrap">
-          <button class="account-pill" id="accountSwitcherBtn">
+          <button class="account-pill" id="accountSwitcherBtn" type="button">
             <img src="https://pbs.twimg.com/profile_images/2041948336929042433/F5I82_oY_normal.jpg" class="account-pill-avatar" id="activeAccountAvatar" alt="Avatar">
             <span class="account-pill-handle" id="activeAccountHandle">Select Account</span>
-            <span style="font-size: 10px; opacity: 0.7;">▼</span>
+            <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
           </button>
 
           <div class="account-dropdown-menu" id="accountDropdownMenu">
             <span class="dropdown-header-label">Switch Workspace Account</span>
             <div id="accountDropdownList"></div>
-            <button class="dropdown-action-btn" id="connectNewAccountFromTop">
-              <span>＋</span> Connect new 𝕏 account
+            <button class="dropdown-action-btn" id="connectNewAccountFromTop" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+              <span>Connect new 𝕏 account</span>
             </button>
           </div>
         </div>
 
         <!-- Quick Launch Campaign Button -->
-        <button class="btn-primary-action" id="launchCampaignWizardBtn">
-          <span>＋</span> New Campaign
+        <button class="btn-primary-action" id="launchCampaignWizardBtn" type="button">
+          <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          <span class="btn-label-text">New Campaign</span>
         </button>
       </div>
     </header>
@@ -196,15 +249,16 @@
          TAB 2: 𝕏 ACCOUNTS MANAGEMENT
          ========================================================= -->
     <section class="tab-pane" id="tab-accounts">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <div class="section-header">
         <div>
-          <h2 style="font-size: 20px; font-weight: 800;">Connected 𝕏 Accounts</h2>
-          <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
+          <h2 class="section-title">Connected 𝕏 Accounts</h2>
+          <p class="section-subtitle">
             Connect multiple independent 𝕏 accounts using official OAuth 2.0 PKCE authentication.
           </p>
         </div>
-        <button class="btn btn-accent" id="addXAccountBtn">
-          <span>＋</span> Connect 𝕏 Account
+        <button class="btn btn-accent" id="addXAccountBtn" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          <span>Connect 𝕏 Account</span>
         </button>
       </div>
 
@@ -217,15 +271,16 @@
          TAB 3: ADVERTISING ACCOUNTS
          ========================================================= -->
     <section class="tab-pane" id="tab-ad-accounts">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <div class="section-header">
         <div>
-          <h2 style="font-size: 20px; font-weight: 800;">Advertising Accounts</h2>
-          <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
+          <h2 class="section-title">Advertising Accounts</h2>
+          <p class="section-subtitle">
             Advertiser accounts associated with your connected 𝕏 accounts on the X Ads platform.
           </p>
         </div>
-        <button class="btn btn-outline" id="refreshAdAccountsBtn">
-          <span>↻</span> Refresh from X Ads
+        <button class="btn btn-outline" id="refreshAdAccountsBtn" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <span>Refresh from X Ads</span>
         </button>
       </div>
 
@@ -255,15 +310,16 @@
          TAB 4: CAMPAIGNS
          ========================================================= -->
     <section class="tab-pane" id="tab-campaigns">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <div class="section-header">
         <div>
-          <h2 style="font-size: 20px; font-weight: 800;">Campaigns</h2>
-          <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
+          <h2 class="section-title">Campaigns</h2>
+          <p class="section-subtitle">
             Create, pause, resume, and monitor official X Ads advertising campaigns.
           </p>
         </div>
-        <button class="btn btn-accent" onclick="openCampaignWizard()">
-          <span>＋</span> Create Campaign
+        <button class="btn btn-accent" type="button" onclick="openCampaignWizard()">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          <span>Create Campaign</span>
         </button>
       </div>
 
@@ -293,10 +349,10 @@
          TAB 5: AD GROUPS (LINE ITEMS)
          ========================================================= -->
     <section class="tab-pane" id="tab-line-items">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <div class="section-header">
         <div>
-          <h2 style="font-size: 20px; font-weight: 800;">Ad Groups & Line Items</h2>
-          <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
+          <h2 class="section-title">Ad Groups & Line Items</h2>
+          <p class="section-subtitle">
             Bidding strategies, billing events, placements, and audience targeting rules.
           </p>
         </div>
@@ -328,15 +384,16 @@
          TAB 6: CREATIVES
          ========================================================= -->
     <section class="tab-pane" id="tab-creatives">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <div class="section-header">
         <div>
-          <h2 style="font-size: 20px; font-weight: 800;">Creatives Gallery</h2>
-          <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
+          <h2 class="section-title">Creatives Gallery</h2>
+          <p class="section-subtitle">
             Promoted posts, website cards, and media assets configured for ad delivery.
           </p>
         </div>
-        <button class="btn btn-accent" onclick="switchTab('tab-composer')">
-          <span>＋</span> Compose in Post Composer
+        <button class="btn btn-accent" type="button" onclick="switchTab('tab-composer')">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+          <span>Compose in Post Composer</span>
         </button>
       </div>
 
@@ -371,7 +428,10 @@
           <h1 class="composer-title">Duplicate post</h1>
           <div class="post-type-container">
             <button class="post-button" id="postButton" type="button">Post to 𝕏</button>
-            <button class="post-dropdown" id="saveDraftBtn" type="button" title="Save as Draft" style="font-size: 12px; padding: 0 10px;">💾 Save Draft</button>
+            <button class="post-dropdown" id="saveDraftBtn" type="button" title="Save as Draft">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              <span>Save Draft</span>
+            </button>
           </div>
         </header>
 
@@ -394,7 +454,7 @@
               </div>
               <div class="account-info">
                 <span class="account-name" id="composerDisplayName">Mr.Grumpy</span>
-                <span class="verified-badge">✓</span>
+                <span class="verified-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
                 <span class="account-username" id="composerUsername">@MrGrumpyRk</span>
               </div>
             </div>
@@ -407,9 +467,11 @@
               <textarea class="post-textarea" id="postText" maxlength="280" placeholder="What's happening?"></textarea>
               <div class="textarea-bottom">
                 <button class="reply-selector" type="button">
-                  <span class="globe-icon">◉</span>
+                  <span class="globe-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+                  </span>
                   <span>Everyone can reply</span>
-                  <span>▼</span>
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                 </button>
                 <span class="character-count" id="characterCount">0</span>
               </div>
@@ -423,7 +485,9 @@
                   <span class="destination-title">Website</span>
                   <span class="destination-description">Include a call to action to your website.</span>
                 </span>
-                <span class="destination-check" id="destinationCheck">✓</span>
+                <span class="destination-check" id="destinationCheck" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+                </span>
               </button>
 
               <div class="website-details" id="websiteDetails">
@@ -467,10 +531,12 @@
 
               <div class="media-buttons">
                 <button class="media-button" id="addMediaButton" type="button">
-                  <span>＋</span> Add media
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+                  <span>Add media</span>
                 </button>
                 <button class="media-button" id="generateImageButton" type="button">
-                  <span>◇</span> Generate image
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                  <span>Generate image</span>
                 </button>
               </div>
               <input type="file" id="mediaInput" accept="image/*,video/*" hidden>
@@ -532,7 +598,7 @@
                       <div class="preview-post-content">
                         <div class="preview-user">
                           <span class="preview-name" id="previewDisplayName">Mr.Grumpy</span>
-                          <span class="verified-badge">✓</span>
+                          <span class="verified-badge" aria-hidden="true"><svg viewBox="0 0 24 24" width="10" height="10" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></span>
                           <span class="preview-handle" id="previewHandle">@MrGrumpyRk</span>
                         </div>
                         <div class="preview-text" id="previewText">What's happening?</div>
@@ -543,11 +609,11 @@
                           <span class="preview-website-url" id="previewWebsiteUrl">website.com</span>
                           <span class="preview-headline" id="previewHeadline"></span>
                         </div>
-                        <div class="preview-actions">
-                          <span class="preview-action">♡</span>
-                          <span class="preview-action">↻</span>
-                          <span class="preview-action">♡</span>
-                          <span class="preview-action">↗</span>
+                        <div class="preview-actions" aria-hidden="true">
+                          <span class="preview-action"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+                          <span class="preview-action"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg></span>
+                          <span class="preview-action"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span>
+                          <span class="preview-action"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" y1="2" x2="12" y2="15"/></svg></span>
                         </div>
                       </div>
                     </div>
@@ -574,15 +640,16 @@
          TAB 8: ANALYTICS
          ========================================================= -->
     <section class="tab-pane" id="tab-analytics">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <div class="section-header">
         <div>
-          <h2 style="font-size: 20px; font-weight: 800;">Campaign Performance Analytics</h2>
-          <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
+          <h2 class="section-title">Campaign Performance Analytics</h2>
+          <p class="section-subtitle">
             Actual data directly retrieved from the official X Ads API. Data freshness indicators displayed per campaign.
           </p>
         </div>
-        <button class="btn btn-outline" id="refreshAnalyticsBtn">
-          <span>↻</span> Refresh Stats
+        <button class="btn btn-outline" id="refreshAnalyticsBtn" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+          <span>Refresh Stats</span>
         </button>
       </div>
 
@@ -615,11 +682,13 @@
          TAB 9: DRAFTS
          ========================================================= -->
     <section class="tab-pane" id="tab-drafts">
-      <div style="margin-bottom: 20px;">
-        <h2 style="font-size: 20px; font-weight: 800;">Saved Drafts</h2>
-        <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
-          Manage and resume composing unpublished post and creative drafts.
-        </p>
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Saved Drafts</h2>
+          <p class="section-subtitle">
+            Manage and resume composing unpublished post and creative drafts.
+          </p>
+        </div>
       </div>
 
       <div class="content-card">
@@ -647,26 +716,42 @@
          TAB 10: SETTINGS
          ========================================================= -->
     <section class="tab-pane" id="tab-settings">
-      <div style="margin-bottom: 20px;">
-        <h2 style="font-size: 20px; font-weight: 800;">Account & Platform Settings</h2>
-        <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
-          Workspace configuration and API connection diagnostics.
-        </p>
+      <div class="section-header">
+        <div>
+          <h2 class="section-title">Account & Platform Settings</h2>
+          <p class="section-subtitle">
+            Workspace configuration, appearance, and API connection diagnostics.
+          </p>
+        </div>
       </div>
 
-      <div class="content-card" style="padding: 24px; max-width: 600px;">
-        <h3 style="font-size: 16px; margin-bottom: 16px;">User Profile</h3>
-        <div class="form-field" style="margin-bottom: 14px;">
-          <label>Full Name</label>
-          <input type="text" id="settingsUserName" readonly style="opacity: 0.7;">
+      <div class="settings-stack">
+        <div class="content-card" style="padding: 24px;">
+          <h3 class="content-card-title" style="margin-bottom: 6px;">Appearance</h3>
+          <p class="section-subtitle" style="margin-bottom: 16px;">
+            Choose between Light, Dark, or your operating system's default appearance.
+          </p>
+          <div class="theme-segmented" role="group" aria-label="Color theme preference">
+            <button type="button" class="theme-option-btn" data-theme-choice="system" aria-pressed="true">System</button>
+            <button type="button" class="theme-option-btn" data-theme-choice="light" aria-pressed="false">Light</button>
+            <button type="button" class="theme-option-btn" data-theme-choice="dark" aria-pressed="false">Dark</button>
+          </div>
         </div>
-        <div class="form-field" style="margin-bottom: 14px;">
-          <label>Email Address</label>
-          <input type="text" id="settingsUserEmail" readonly style="opacity: 0.7;">
-        </div>
-        <div class="form-field">
-          <label>Platform Role</label>
-          <input type="text" id="settingsUserRole" readonly style="opacity: 0.7;">
+
+        <div class="content-card" style="padding: 24px;">
+          <h3 class="content-card-title" style="margin-bottom: 16px;">User Profile</h3>
+          <div class="form-field" style="margin-bottom: 14px;">
+            <label for="settingsUserName">Full Name</label>
+            <input type="text" id="settingsUserName" readonly>
+          </div>
+          <div class="form-field" style="margin-bottom: 14px;">
+            <label for="settingsUserEmail">Email Address</label>
+            <input type="text" id="settingsUserEmail" readonly>
+          </div>
+          <div class="form-field">
+            <label for="settingsUserRole">Platform Role</label>
+            <input type="text" id="settingsUserRole" readonly>
+          </div>
         </div>
       </div>
     </section>
@@ -675,16 +760,22 @@
          TAB 11: SUPER ADMIN PORTAL (SUPER ADMIN ONLY)
          ========================================================= -->
     <section class="tab-pane" id="tab-admin">
-      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+      <div class="section-header">
         <div>
-          <h2 style="font-size: 20px; font-weight: 800;">Super Admin Control Center</h2>
-          <p style="color: var(--text-secondary); font-size: 13px; margin-top: 4px;">
+          <h2 class="section-title">Super Admin Control Center</h2>
+          <p class="section-subtitle">
             Full platform tenant management, invitation issuance, audit logs, and X API credential management.
           </p>
         </div>
-        <div style="display: flex; gap: 10px;">
-          <button class="btn btn-outline" id="openDirectUserModalBtn">＋ Create User</button>
-          <button class="btn btn-accent" id="openInviteModalBtn">✉ Issue Invitation</button>
+        <div class="section-actions">
+          <button class="btn btn-outline" id="openDirectUserModalBtn" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+            <span>Create User</span>
+          </button>
+          <button class="btn btn-accent" id="openInviteModalBtn" type="button">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+            <span>Issue Invitation</span>
+          </button>
         </div>
       </div>
 
@@ -828,7 +919,9 @@
     <div class="modal-box">
       <div class="modal-header">
         <h3 class="modal-title" id="wizardModalTitle">Create Campaign (Guided Workflow)</h3>
-        <button class="modal-close-btn" onclick="closeCampaignWizard()">✕</button>
+        <button class="modal-close-btn" type="button" onclick="closeCampaignWizard()" aria-label="Close modal">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
 
       <!-- Step Indicator (1 to 6) -->
@@ -1019,7 +1112,7 @@
           <div class="preview-summary-card" id="wizardSummaryCard">
             <!-- Dynamically populated -->
           </div>
-          <div style="margin-top: 16px; background: rgba(29, 155, 240, 0.1); border: 1px solid rgba(29, 155, 240, 0.3); border-radius: 10px; padding: 14px;">
+          <div style="margin-top: 16px; background: var(--surface-subtle); border: 1px solid var(--border-subtle); border-radius: 10px; padding: 14px;">
             <label style="display: flex; align-items: flex-start; gap: 10px; font-size: 13px; cursor: pointer;">
               <input type="checkbox" id="wizardExplicitConfirmation" style="margin-top: 2px;">
               <span>I confirm that I want to create this campaign and authorize dispatching real requests to the official X Ads API with the specified daily budget.</span>
@@ -1030,8 +1123,8 @@
       </div>
 
       <div class="modal-footer">
-        <button class="btn btn-outline" id="wizardBackBtn" onclick="wizardPrevStep()" disabled>Back</button>
-        <button class="btn btn-accent" id="wizardNextBtn" onclick="wizardNextStep()">Next Step →</button>
+        <button class="btn btn-outline" id="wizardBackBtn" type="button" onclick="wizardPrevStep()" disabled>Back</button>
+        <button class="btn btn-accent" id="wizardNextBtn" type="button" onclick="wizardNextStep()">Next Step</button>
       </div>
     </div>
   </div>
@@ -1043,7 +1136,9 @@
     <div class="modal-box" style="max-width: 480px;">
       <div class="modal-header">
         <h3 class="modal-title">Invite User</h3>
-        <button class="modal-close-btn" onclick="closeInviteModal()">✕</button>
+        <button class="modal-close-btn" type="button" onclick="closeInviteModal()" aria-label="Close modal">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
       <div class="modal-body">
         <p style="font-size: 13px; color: var(--text-secondary);">
@@ -1053,14 +1148,14 @@
           <label>Recipient Email Address</label>
           <input type="email" id="inviteRecipientEmail" placeholder="colleague@example.com" required>
         </div>
-        <div id="inviteResultBox" style="display: none; margin-top: 14px; background: rgba(0, 186, 124, 0.1); border: 1px solid rgba(0, 186, 124, 0.3); border-radius: 8px; padding: 12px; font-size: 13px;">
+        <div id="inviteResultBox" style="display: none; margin-top: 14px; background: var(--surface-subtle); border: 1px solid var(--border-strong); border-radius: 8px; padding: 12px; font-size: 13px;">
           <span style="color: var(--status-success); font-weight: 700;">Invitation Link Generated:</span>
           <input type="text" id="generatedInviteLink" readonly style="width: 100%; margin-top: 6px; font-size: 12px;">
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-outline" onclick="closeInviteModal()">Close</button>
-        <button class="btn btn-accent" id="sendInviteBtn">Generate Invitation</button>
+        <button class="btn btn-outline" type="button" onclick="closeInviteModal()">Close</button>
+        <button class="btn btn-accent" id="sendInviteBtn" type="button">Generate Invitation</button>
       </div>
     </div>
   </div>
@@ -1072,7 +1167,9 @@
     <div class="modal-box" style="max-width: 480px;">
       <div class="modal-header">
         <h3 class="modal-title">Create User Account</h3>
-        <button class="modal-close-btn" onclick="closeDirectUserModal()">✕</button>
+        <button class="modal-close-btn" type="button" onclick="closeDirectUserModal()" aria-label="Close modal">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
       </div>
       <div class="modal-body">
         <div class="form-field" style="margin-bottom: 12px;">

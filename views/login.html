@@ -3,16 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var saved = localStorage.getItem("color-scheme");
+        if (saved === "light" || saved === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = saved;
+        }
+      } catch (e) {}
+    </script>
 
-    <title>Login - X Composer</title>
+    <title>Sign in to X Composer</title>
 
+    <link rel="stylesheet" href="/css/tokens.css" />
     <link rel="stylesheet" href="/css/login.css" />
   </head>
 
   <body>
-    <div class="login-container">
+    <main class="login-container">
       <div class="login-card">
-        <div class="logo">𝕏</div>
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+          </svg>
+        </div>
 
         <h1>Sign in to X Composer</h1>
 
@@ -47,10 +61,10 @@
 
           <button type="submit" class="login-btn">Log in</button>
 
-          <p id="loginMessage" class="login-message"></p>
+          <p id="loginMessage" class="login-message" role="status" aria-live="polite"></p>
         </form>
       </div>
-    </div>
+    </main>
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
 
     <script src="/js/login.js"></script>

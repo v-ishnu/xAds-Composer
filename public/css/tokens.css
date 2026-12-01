@@ -1,0 +1,149 @@
+/* =========================================================
+   𝕏 COMPOSER — OFFICIAL X-INSPIRED DESIGN SYSTEM TOKENS
+   Supports Light (white) & Dark (true black) color schemes
+   ========================================================= */
+
+:root {
+  color-scheme: light dark;
+
+  /* Raw Palette — Light */
+  --x-white: #ffffff;
+  --x-light-subtle: #f7f9f9;
+  --x-light-hover: rgba(15, 20, 25, 0.06);
+  --x-light-hover-strong: rgba(15, 20, 25, 0.1);
+  --x-light-border: #eff3f4;
+  --x-light-border-strong: #cfd9de;
+  --x-light-text: #0f1419;
+  --x-light-text-secondary: #536471;
+
+  /* Raw Palette — Dark */
+  --x-black: #000000;
+  --x-dark-subtle: #16181c;
+  --x-dark-elevated: #181a1e;
+  --x-dark-hover: rgba(231, 233, 234, 0.08);
+  --x-dark-hover-strong: rgba(231, 233, 234, 0.14);
+  --x-dark-border: #2f3336;
+  --x-dark-border-strong: #3e4144;
+  --x-dark-text: #e7e9ea;
+  --x-dark-text-secondary: #71767b;
+
+  /* Default (Light) Semantic Tokens */
+  --bg-primary: var(--x-white);
+  --bg-card: var(--x-white);
+  --bg-subtle: var(--x-light-subtle);
+  --bg-card-hover: var(--x-light-hover);
+  --bg-input: var(--x-white);
+  --bg-topbar: rgba(255, 255, 255, 0.85);
+  --bg-backdrop: rgba(91, 112, 131, 0.4);
+
+  --border-color: var(--x-light-border);
+  --border-strong: var(--x-light-border-strong);
+
+  --text-primary: var(--x-light-text);
+  --text-secondary: var(--x-light-text-secondary);
+  --text-muted: var(--x-light-text-secondary);
+
+  --btn-solid-bg: #0f1419;
+  --btn-solid-fg: #ffffff;
+  --btn-solid-hover: #272c30;
+
+  --accent-blue: #1d9bf0;
+  --accent-blue-hover: #1a8cd8;
+  --accent-blue-subtle: rgba(29, 155, 240, 0.1);
+
+  --status-success: #00ba7c;
+  --status-success-subtle: rgba(0, 186, 124, 0.12);
+  --status-warning: #b88600;
+  --status-warning-subtle: rgba(255, 212, 0, 0.14);
+  --status-danger: #f4212e;
+  --status-danger-subtle: rgba(244, 33, 46, 0.1);
+
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgba(83, 100, 113, 0.4);
+
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-pill: 9999px;
+}
+
+/* Fallback for browsers without light-dark() when OS prefers dark */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg-primary: var(--x-black);
+    --bg-card: var(--x-black);
+    --bg-subtle: var(--x-dark-subtle);
+    --bg-card-hover: var(--x-dark-hover);
+    --bg-input: var(--x-black);
+    --bg-topbar: rgba(0, 0, 0, 0.82);
+    --bg-backdrop: rgba(91, 112, 131, 0.4);
+
+    --border-color: var(--x-dark-border);
+    --border-strong: var(--x-dark-border-strong);
+
+    --text-primary: var(--x-dark-text);
+    --text-secondary: var(--x-dark-text-secondary);
+    --text-muted: var(--x-dark-text-secondary);
+
+    --btn-solid-bg: #eff3f4;
+    --btn-solid-fg: #0f1419;
+    --btn-solid-hover: #d7dbdc;
+
+    --status-warning: #ffd400;
+    --scrollbar-thumb: rgba(113, 118, 123, 0.45);
+  }
+}
+
+/* Explicit theme override synced with <meta name="color-scheme"> */
+:root:has(> head > meta[name="color-scheme"][content="light"]) {
+  color-scheme: light;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) {
+  color-scheme: dark;
+}
+
+/* Modern light-dark() resolution (tracks color-scheme overrides automatically) */
+@supports (color: light-dark(white, black)) {
+  :root {
+    --bg-primary: light-dark(#ffffff, #000000);
+    --bg-card: light-dark(#ffffff, #000000);
+    --bg-subtle: light-dark(#f7f9f9, #16181c);
+    --bg-card-hover: light-dark(rgba(15, 20, 25, 0.06), rgba(231, 233, 234, 0.08));
+    --bg-input: light-dark(#ffffff, #000000);
+    --bg-topbar: light-dark(rgba(255, 255, 255, 0.85), rgba(0, 0, 0, 0.82));
+    --bg-backdrop: light-dark(rgba(91, 112, 131, 0.4), rgba(91, 112, 131, 0.4));
+
+    --border-color: light-dark(#eff3f4, #2f3336);
+    --border-strong: light-dark(#cfd9de, #3e4144);
+
+    --text-primary: light-dark(#0f1419, #e7e9ea);
+    --text-secondary: light-dark(#536471, #71767b);
+    --text-muted: light-dark(#536471, #71767b);
+
+    --btn-solid-bg: light-dark(#0f1419, #eff3f4);
+    --btn-solid-fg: light-dark(#ffffff, #0f1419);
+    --btn-solid-hover: light-dark(#272c30, #d7dbdc);
+
+    --status-warning: light-dark(#b88600, #ffd400);
+    --scrollbar-thumb: light-dark(rgba(83, 100, 113, 0.4), rgba(113, 118, 123, 0.45));
+  }
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  accent-color: var(--accent-blue);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@media (forced-colors: active) {
+  :root {
+    --border-color: CanvasText;
+    --border-strong: CanvasText;
+  }
+}

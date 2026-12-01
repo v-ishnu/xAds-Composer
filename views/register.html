@@ -3,41 +3,33 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <script>
+      try {
+        var saved = localStorage.getItem("color-scheme");
+        if (saved === "light" || saved === "dark") {
+          document.querySelector('meta[name="color-scheme"]').content = saved;
+        }
+      } catch (e) {}
+    </script>
     <title>Accept Invitation - X Composer</title>
+    <link rel="stylesheet" href="/css/tokens.css" />
     <link rel="stylesheet" href="/css/login.css" />
-    <style>
-      .invalid-banner {
-        background: rgba(244, 33, 46, 0.1);
-        border: 1px solid rgba(244, 33, 46, 0.4);
-        border-radius: 12px;
-        padding: 16px;
-        margin-bottom: 20px;
-        color: #f4212e;
-        font-size: 14px;
-        line-height: 1.5;
-        display: none;
-      }
-      .invalid-banner a {
-        color: #1d9bf0;
-        text-decoration: underline;
-      }
-      .password-hint {
-        font-size: 12px;
-        color: #71767b;
-        margin-top: 6px;
-      }
-    </style>
   </head>
 
   <body>
-    <div class="login-container">
+    <main class="login-container">
       <div class="login-card">
-        <div class="logo">𝕏</div>
+        <div class="logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor">
+            <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+          </svg>
+        </div>
 
         <h1>Join X Composer</h1>
         <p class="subtitle">Complete your invitation to access the Ads Platform.</p>
 
-        <div id="invalidBanner" class="invalid-banner"></div>
+        <div id="invalidBanner" class="invalid-banner" role="alert"></div>
 
         <form id="registerForm" style="display: none;">
           <div class="input-group">
@@ -47,7 +39,7 @@
               id="email"
               name="email"
               readonly
-              style="opacity: 0.7; cursor: not-allowed;"
+              class="input-readonly"
             />
           </div>
 
@@ -58,6 +50,7 @@
               id="name"
               name="name"
               placeholder="e.g. Alex Smith"
+              autocomplete="name"
               required
             />
           </div>
@@ -69,20 +62,21 @@
               id="password"
               name="password"
               placeholder="At least 8 chars, 1 uppercase, 1 number"
+              autocomplete="new-password"
               required
             />
             <p class="password-hint">Must be 8+ characters with uppercase and number.</p>
           </div>
 
           <button type="submit" class="login-btn" id="submitBtn">Create Account</button>
-          <p id="registerMessage" class="login-message"></p>
+          <p id="registerMessage" class="login-message" role="status" aria-live="polite"></p>
         </form>
 
-        <p style="margin-top: 24px; text-align: center; font-size: 13px; color: #71767b;">
-          Already have an account? <a href="/login" style="color: #1d9bf0; text-decoration: none;">Sign in</a>
+        <p class="auth-footer-link">
+          Already have an account? <a href="/login">Sign in</a>
         </p>
       </div>
-    </div>
+    </main>
 
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
     <script>
@@ -135,7 +129,7 @@
           });
 
           registerMessage.textContent = "Account created successfully! Redirecting...";
-          registerMessage.style.color = "#00ba7c";
+          registerMessage.style.color = "var(--status-success)";
 
           setTimeout(() => {
             window.location.href = "/dashboard";
@@ -143,7 +137,7 @@
         } catch (err) {
           submitBtn.disabled = false;
           submitBtn.textContent = "Create Account";
-          registerMessage.style.color = "#f4212e";
+          registerMessage.style.color = "var(--status-danger)";
           registerMessage.textContent = err.response?.data?.error || "Failed to complete registration.";
         }
       });
@@ -152,4 +146,3 @@
     </script>
   </body>
 </html>
-
