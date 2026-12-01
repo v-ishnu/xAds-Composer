@@ -86,7 +86,19 @@ async function publishOrganicTweet(req, res) {
       });
     }
 
-    const token = connectedAccount.getDecryptedAccessToken();
+    const { getValidTokenForAccount } = require("../services/xAdsApi");
+    const token = connectedAccount.encryptedAccessToken
+      ? await getValidTokenForAccount(connectedAccount)
+      : null;
+
+    if (!token) {
+      return res.status(403).json({
+        success: false,
+        code: "MISSING_OAUTH2_POST_TOKEN",
+        error: `@${connectedAccount.username} does not have an OAuth 2.0 tweet.write token. Use 'Connect X Account' (OAuth 2.0) to authorize organic posting.`,
+      });
+    }
+
     const result = await apiPostTweet(token, { text: text.trim() });
 
     let creative = null;

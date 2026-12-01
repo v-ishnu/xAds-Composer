@@ -329,6 +329,53 @@ async function startConnectOAuth() {
   }
 }
 
+async function startAdsOAuth1(accountId = "") {
+  if (isConnectingOAuth) return;
+  isConnectingOAuth = true;
+
+  try {
+    const query = accountId ? `?accountId=${encodeURIComponent(accountId)}` : "";
+    const res = await axios.get(`/api/x-accounts/ads/connect${query}`);
+    if (res.data.success && res.data.authUrl) {
+      window.location.href = res.data.authUrl;
+    } else {
+      throw new Error(res.data.error || "Failed to start OAuth 1.0a Ads authorization");
+    }
+  } catch (err) {
+    console.error("OAuth 1.0a Ads start error:", err);
+    showNotification(
+      "error",
+      err.response?.data?.error ||
+        err.message ||
+        "Failed to initialize OAuth 1.0a Ads authorization."
+    );
+    isConnectingOAuth = false;
+  }
+}
+
+async function startAdsOAuth2() {
+  if (isConnectingOAuth) return;
+  isConnectingOAuth = true;
+
+  try {
+    const res = await axios.get("/api/x-accounts/ads/connect-oauth2");
+    if (res.data.success && res.data.authUrl) {
+      window.location.href = res.data.authUrl;
+    } else {
+      throw new Error(res.data.error || "Failed to start OAuth 2.0 Ads authorization");
+    }
+  } catch (err) {
+    console.error("OAuth 2.0 Ads start error:", err);
+    showNotification(
+      "error",
+      err.response?.data?.error ||
+        err.message ||
+        "Failed to initialize OAuth 2.0 Ads authorization."
+    );
+    isConnectingOAuth = false;
+  }
+}
+
 async function loadAccounts() {
   try {
     const res = await axios.get("/api/x-accounts");
@@ -420,6 +467,14 @@ function renderAccountsGrid() {
     card.className = `account-card ${acc.isActive ? "is-active-workspace" : ""}`;
 
     const lastSync = acc.lastSyncedAt ? new Date(acc.lastSyncedAt).toLocaleString() : "Never";
+    const hasOauth1 = Boolean(acc.hasOauth1Tokens);
+    const hasMcpAds = Array.isArray(acc.scopes) && acc.scopes.includes("ads.read");
+    const adsAuthLabel = hasOauth1
+      ? "OAuth 1.0a (v12)"
+      : hasMcpAds
+      ? "OAuth 2.0 (MCP)"
+      : "Not Authorized";
+    const adsAuthClass = hasOauth1 || hasMcpAds ? "active" : "paused";
 
     card.innerHTML = `
       <div class="account-card-header">
@@ -439,6 +494,10 @@ function renderAccountsGrid() {
           <span class="badge-status ${acc.connectionStatus}">${acc.connectionStatus}</span>
         </div>
         <div class="detail-row">
+          <span>Ads API Auth</span>
+          <span class="badge-status ${adsAuthClass}">${adsAuthLabel}</span>
+        </div>
+        <div class="detail-row">
           <span>Ad Accounts</span>
           <span>${acc.associatedAdAccountsCount} associated</span>
         </div>
@@ -454,11 +513,16 @@ function renderAccountsGrid() {
             ? `<button class="btn btn-sm btn-outline" type="button" onclick="selectAccount('${acc._id}')">Make Active</button>`
             : ""
         }
+        ${
+          !hasOauth1
+            ? `<button class="btn btn-sm btn-accent" type="button" onclick="startAdsOAuth1('${acc._id}')" title="Authorize OAuth 1.0a User Context for Classic X Ads API">Authorize Ads (1.0a)</button>`
+            : ""
+        }
         <button class="btn btn-sm btn-outline" type="button" onclick="syncAccount('${acc._id}')" title="Synchronize profile & ad accounts">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
           <span>Sync</span>
         </button>
-        <button class="btn btn-sm btn-outline" type="button" onclick="startConnectOAuth()" title="Reconnect / Refresh authorization">
+        <button class="btn btn-sm btn-outline" type="button" onclick="startConnectOAuth()" title="Reconnect / Refresh OAuth 2.0 organic authorization">
           <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
           <span>Reconnect</span>
         </button>
@@ -551,12 +615,23 @@ async function loadDiagnostics() {
         </div>
       `;
     } else if (d.error) {
+      const needsOAuth1 = d.hasAdsConsumerKeys && !d.hasOauth1Tokens;
+      const needsAdsScopes = ["MISSING_ADS_AUTH", "MISSING_ADS_SCOPES", "INSUFFICIENT_ADS_WRITE_SCOPE"].includes(d.errorCode);
+      const activeId = appState.activeAccount?._id || "";
       container.innerHTML = `
         <div class="diagnostic-banner warning">
           <span class="diagnostic-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg></span>
           <div class="diagnostic-content">
             <div class="diagnostic-title">X Ads API Integration Status: ${d.error}</div>
             <div class="diagnostic-msg">${d.actionableGuidance || "Please verify your X Ads privileges."}</div>
+            ${
+              needsOAuth1 || needsAdsScopes
+                ? `<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px;">
+                    ${needsOAuth1 ? `<button type="button" class="btn btn-sm btn-accent" onclick="startAdsOAuth1('${activeId}')">Authorize Ads (OAuth 1.0a)</button>` : ""}
+                    ${needsAdsScopes ? `<button type="button" class="btn btn-sm btn-outline" onclick="startAdsOAuth2()">Authorize Ads Scopes (OAuth 2.0)</button>` : ""}
+                  </div>`
+                : ""
+            }
           </div>
         </div>
       `;
@@ -668,10 +743,13 @@ async function selectAdAccount(id) {
 document.getElementById("refreshAdAccountsBtn").addEventListener("click", async () => {
   try {
     const res = await axios.post("/api/ad-accounts/refresh");
-    alert(res.data.message || "Advertising accounts refreshed!");
+    showNotification("success", res.data.message || "Advertising accounts refreshed!");
     loadAdAccounts();
+    loadDiagnostics();
   } catch (err) {
-    alert(err.response?.data?.error || "Refresh failed");
+    const title = err.response?.data?.title || "Ads Refresh Failed";
+    const msg = err.response?.data?.error || err.message || "Failed to refresh advertising accounts";
+    showNotification("error", `${title}: ${msg}`);
   }
 });
 

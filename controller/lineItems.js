@@ -1,6 +1,9 @@
 const AdGroup = require("../models/adGroup");
 const Campaign = require("../models/campaign");
-const { createLineItem: apiCreateLineItem } = require("../services/xAdsApi");
+const {
+  createLineItem: apiCreateLineItem,
+  assertAdsWriteAccess,
+} = require("../services/xAdsApi");
 
 async function listLineItems(req, res) {
   try {
@@ -57,6 +60,10 @@ async function createLineItem(req, res) {
     });
 
     if (campaign.externalCampaignId) {
+      await assertAdsWriteAccess(
+        campaign.connectedXAccountId,
+        campaign.advertisingAccountId
+      );
       const apiResult = await apiCreateLineItem(
         campaign.connectedXAccountId,
         campaign.advertisingAccountId.xAdsAccountId,

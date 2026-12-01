@@ -73,9 +73,18 @@ async function refreshAdAccounts(req, res) {
       updated.push(doc);
     }
 
-    // Set first as active if none set
+    // Remove stale synced accounts no longer returned by X for this connected handle
+    const returnedIds = remoteAccounts.map((r) => r.xAdsAccountId);
+    await AdvertisingAccount.deleteMany({
+      userId: req.user._id,
+      connectedXAccountId: connectedAccount._id,
+      xAdsAccountId: { $nin: returnedIds },
+    });
+
+    // Set first accepted account as active if none set
     if (!req.user.activeAdvertisingAccountId && updated.length > 0) {
-      req.user.activeAdvertisingAccountId = updated[0]._id;
+      const accepted = updated.find((a) => a.approvalStatus === "ACCEPTED") || updated[0];
+      req.user.activeAdvertisingAccountId = accepted._id;
       await req.user.save();
     }
 
@@ -93,20 +102,24 @@ async function refreshAdAccounts(req, res) {
 
     return res.json({
       success: true,
-      message: `Synchronized ${updated.length} advertising account(s)`,
+      message: `Synchronized ${updated.length} advertising account(s) for @${connectedAccount.username}`,
       adAccounts: updated,
     });
   } catch (err) {
-    console.error("[Ad Accounts Controller] refreshAdAccounts error:", err);
+    console.error("[Ad Accounts Controller] refreshAdAccounts error:", err.message);
+    const httpStatus = err.httpStatus || err.response?.status || 502;
     const message =
+      err.actionableGuidance ||
       err.response?.data?.errors?.[0]?.message ||
       err.message ||
       "Failed to refresh advertising accounts";
 
-    return res.status(502).json({
+    return res.status(httpStatus >= 400 && httpStatus < 600 ? httpStatus : 502).json({
       success: false,
+      code: err.errorCode || "ADS_REFRESH_FAILED",
+      title: err.message,
       error: message,
-      details: err.response?.data || null,
+      diagnostics: err.diagnostics || null,
     });
   }
 }
@@ -127,7 +140,20 @@ async function setActiveAdAccount(req, res) {
       });
     }
 
+    const linkedXAccount = await ConnectedXAccount.findOne({
+      _id: account.connectedXAccountId,
+      userId: req.user._id,
+    });
+    if (!linkedXAccount) {
+      return res.status(403).json({
+        success: false,
+        code: "ADVERTISER_ACCOUNT_INACCESSIBLE",
+        error: "Associated X account is disconnected or not owned by your workspace.",
+      });
+    }
+
     req.user.activeAdvertisingAccountId = account._id;
+    req.user.activeConnectedXAccountId = linkedXAccount._id;
     await req.user.save();
 
     return res.json({

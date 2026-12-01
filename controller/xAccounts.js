@@ -3,6 +3,7 @@ const AdvertisingAccount = require("../models/advertisingAccount");
 const OAuthState = require("../models/oauthState");
 const User = require("../models/user");
 const xApiV2 = require("../services/xApiV2");
+const oauth1Helper = require("../services/oauth1Helper");
 const {
   checkIntegrationStatus,
   getAdvertisingAccounts,
@@ -14,6 +15,28 @@ const { logAudit } = require("../services/auditService");
  * Endpoint: GET /api/x-accounts/connect
  */
 async function startOAuth(req, res) {
+  return initiateOAuth2Flow(req, res, {
+    flowType: "oauth2",
+    scopes: xApiV2.getConfiguredScopes(),
+  });
+}
+
+/**
+ * Separate OAuth 2.0 Ads Scopes Flow (for X Ads MCP API: ads.read / ads.write)
+ * Endpoint: GET /api/x-accounts/ads/connect-oauth2
+ */
+async function startAdsOAuth2(req, res) {
+  const baseScopes = xApiV2.getConfiguredScopes();
+  const adsScopes = Array.from(
+    new Set([...baseScopes, "ads.read", "ads.write", "offline.access"])
+  );
+  return initiateOAuth2Flow(req, res, {
+    flowType: "oauth2_ads",
+    scopes: adsScopes,
+  });
+}
+
+async function initiateOAuth2Flow(req, res, { flowType, scopes }) {
   const initiatedAt = new Date().toISOString();
 
   try {
@@ -27,11 +50,11 @@ async function startOAuth(req, res) {
     const { verifier, challenge } = xApiV2.generatePkcePair();
     const state = xApiV2.generateState();
     const redirectUri = xApiV2.getRedirectUri();
-    const scopes = xApiV2.getConfiguredScopes();
     const applicationType = xApiV2.getClientType();
 
     // 1. Persist state and verifier in MongoDB with a 10-minute TTL
     await OAuthState.create({
+      flowType,
       state,
       codeVerifier: verifier,
       userId: req.user._id,
@@ -56,6 +79,7 @@ async function startOAuth(req, res) {
       "[OAuth Diagnostics]",
       JSON.stringify({
         stage: "STAGE_A_INITIATE",
+        flowType,
         timestamp: initiatedAt,
         userEmail: req.user.email,
         applicationType,
@@ -72,10 +96,11 @@ async function startOAuth(req, res) {
     await logAudit({
       userId: req.user._id,
       userEmail: req.user.email,
-      action: "OAUTH_INITIATED",
+      action: flowType === "oauth2_ads" ? "OAUTH2_ADS_INITIATED" : "OAUTH_INITIATED",
       category: "X_ACCOUNT",
       details: {
         timestamp: initiatedAt,
+        flowType,
         applicationType,
         redirectUri,
         scopes,
@@ -102,10 +127,302 @@ async function startOAuth(req, res) {
 }
 
 /**
+ * Step 1 (Ads API v12): Initiate 3-Legged OAuth 1.0a User Context Flow
+ * Endpoint: GET /api/x-accounts/ads/connect
+ */
+async function startAdsOAuth1(req, res) {
+  const initiatedAt = new Date().toISOString();
+
+  try {
+    if (!req.user) {
+      return res.status(401).json({
+        success: false,
+        error: "Authentication required to authorize X Ads access.",
+      });
+    }
+
+    const { accountId } = req.query;
+    let targetConnectedAccount = null;
+    if (accountId) {
+      targetConnectedAccount = await ConnectedXAccount.findOne({
+        _id: accountId,
+        userId: req.user._id,
+      });
+      if (!targetConnectedAccount) {
+        return res.status(404).json({
+          success: false,
+          error: "Connected X account not found for Ads authorization.",
+        });
+      }
+    }
+
+    const callbackUrl = xApiV2.getRedirectUri();
+    const requestTokenResult = await oauth1Helper.requestOAuth1RequestToken(
+      callbackUrl
+    );
+    const authUrl = oauth1Helper.getOAuth1AuthorizeUrl(
+      requestTokenResult.oauthToken
+    );
+
+    await OAuthState.create({
+      flowType: "oauth1",
+      state: requestTokenResult.oauthToken,
+      oauthTokenSecret: requestTokenResult.oauthTokenSecret,
+      targetConnectedAccountId: targetConnectedAccount
+        ? targetConnectedAccount._id
+        : null,
+      userId: req.user._id,
+      redirectUri: callbackUrl,
+      scopes: ["oauth1.ads"],
+      expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+      used: false,
+    });
+
+    req.session.oauth1Token = requestTokenResult.oauthToken;
+    req.session.oauth1TokenSecret = requestTokenResult.oauthTokenSecret;
+    req.session.oauth1TargetAccountId = targetConnectedAccount
+      ? String(targetConnectedAccount._id)
+      : null;
+
+    await new Promise((resolve) => req.session.save(resolve));
+
+    console.log(
+      "[OAuth1 Diagnostics]",
+      JSON.stringify({
+        stage: "OAUTH1_INITIATE",
+        timestamp: initiatedAt,
+        userEmail: req.user.email,
+        callbackUrl,
+        targetAccountUsername: targetConnectedAccount?.username || null,
+      })
+    );
+
+    await logAudit({
+      userId: req.user._id,
+      userEmail: req.user.email,
+      action: "OAUTH1_ADS_INITIATED",
+      category: "X_ACCOUNT",
+      details: {
+        timestamp: initiatedAt,
+        targetConnectedAccountId: targetConnectedAccount?._id || null,
+      },
+      req,
+    });
+
+    return res.json({
+      success: true,
+      authUrl,
+    });
+  } catch (err) {
+    console.error("[OAuth1 Diagnostics] startAdsOAuth1 error:", err.message);
+    const status = err.status || 500;
+    return res.status(status >= 400 && status < 600 ? status : 500).json({
+      success: false,
+      code: err.errorCode || "OAUTH1_INITIATE_FAILED",
+      error: err.message || "Failed to initialize OAuth 1.0a Ads authorization",
+    });
+  }
+}
+
+/**
+ * Handles 3-legged OAuth 1.0a callback on the shared callback URL.
+ */
+async function handleOAuth1Callback(req, res) {
+  const { oauth_token: oauthToken, oauth_verifier: oauthVerifier, denied } = req.query;
+
+  const clearSessionOAuth1 = () => {
+    if (req.session) {
+      req.session.oauth1Token = null;
+      req.session.oauth1TokenSecret = null;
+      req.session.oauth1TargetAccountId = null;
+    }
+  };
+
+  if (denied) {
+    clearSessionOAuth1();
+    return res.redirect(
+      `/dashboard?error=${encodeURIComponent("X Ads authorization was cancelled by user.")}#accounts`
+    );
+  }
+
+  if (!oauthToken || !oauthVerifier) {
+    clearSessionOAuth1();
+    return res.redirect(
+      `/dashboard?error=${encodeURIComponent("Missing OAuth 1.0a token or verifier from X callback.")}#accounts`
+    );
+  }
+
+  const sessionToken = req.session?.oauth1Token || null;
+  if (!sessionToken || sessionToken !== oauthToken) {
+    clearSessionOAuth1();
+    return res.redirect(
+      `/dashboard?error=${encodeURIComponent("OAuth 1.0a session state mismatch. Ensure authorization begins and finishes on the same domain.")}#accounts`
+    );
+  }
+
+  try {
+    const stateRecord = await OAuthState.findOne({
+      state: oauthToken,
+      flowType: "oauth1",
+    });
+
+    if (!stateRecord || stateRecord.used || stateRecord.expiresAt < new Date()) {
+      clearSessionOAuth1();
+      return res.redirect(
+        `/dashboard?error=${encodeURIComponent("OAuth 1.0a authorization session expired or was already used.")}#accounts`
+      );
+    }
+
+    const consumed = await OAuthState.findOneAndUpdate(
+      { _id: stateRecord._id, used: false },
+      { $set: { used: true } },
+      { new: true }
+    );
+    if (!consumed) {
+      clearSessionOAuth1();
+      return res.redirect(
+        `/dashboard?error=${encodeURIComponent("OAuth 1.0a authorization token was already consumed.")}#accounts`
+      );
+    }
+
+    const tokenSecret = req.session.oauth1TokenSecret || consumed.oauthTokenSecret;
+    const targetAccountId =
+      req.session.oauth1TargetAccountId ||
+      (consumed.targetConnectedAccountId ? String(consumed.targetConnectedAccountId) : null);
+    clearSessionOAuth1();
+
+    let authenticatedUser = req.user;
+    if (!authenticatedUser && consumed.userId) {
+      authenticatedUser = await User.findById(consumed.userId);
+      if (authenticatedUser && authenticatedUser.status === "active") {
+        req.user = authenticatedUser;
+        req.session.userId = authenticatedUser._id;
+        req.session.role = authenticatedUser.role;
+      }
+    }
+
+    if (!authenticatedUser || authenticatedUser.status !== "active") {
+      return res.redirect(
+        `/login?error=${encodeURIComponent("Session expired during OAuth 1.0a Ads authorization.")}`
+      );
+    }
+
+    const accessResult = await oauth1Helper.exchangeOAuth1AccessToken(
+      oauthToken,
+      tokenSecret,
+      oauthVerifier
+    );
+
+    const xUserId = accessResult.userId;
+    const screenName = accessResult.screenName;
+
+    let account = null;
+    if (targetAccountId) {
+      const targetAccount = await ConnectedXAccount.findOne({
+        _id: targetAccountId,
+        userId: authenticatedUser._id,
+      });
+      if (
+        targetAccount &&
+        xUserId &&
+        String(targetAccount.xUserId) !== String(xUserId)
+      ) {
+        return res.redirect(
+          `/dashboard?error=${encodeURIComponent(`OAuth 1.0a authorization returned @${screenName}, which does not match @${targetAccount.username}. Log into @${targetAccount.username} on x.com before authorizing Ads.`)}#accounts`
+        );
+      }
+      account = targetAccount;
+    }
+
+    if (!account && xUserId) {
+      account = await ConnectedXAccount.findOne({
+        userId: authenticatedUser._id,
+        xUserId: String(xUserId),
+      });
+    }
+
+    if (!account) {
+      account = new ConnectedXAccount({
+        userId: authenticatedUser._id,
+        xUserId: String(xUserId || screenName),
+        username: screenName,
+        displayName: screenName,
+      });
+    }
+
+    account.setOauth1Tokens({
+      oauthToken: accessResult.oauthToken,
+      oauthTokenSecret: accessResult.oauthTokenSecret,
+    });
+    await account.save();
+
+    if (!authenticatedUser.activeConnectedXAccountId) {
+      authenticatedUser.activeConnectedXAccountId = account._id;
+      await authenticatedUser.save();
+    }
+
+    // Sync advertising accounts using the newly authorized OAuth 1.0a User Context
+    let adSyncWarning = null;
+    try {
+      const adAccounts = await getAdvertisingAccounts(account);
+      for (const adAcc of adAccounts) {
+        await AdvertisingAccount.findOneAndUpdate(
+          { userId: authenticatedUser._id, xAdsAccountId: adAcc.xAdsAccountId },
+          {
+            ...adAcc,
+            connectedXAccountId: account._id,
+            userId: authenticatedUser._id,
+            lastSyncedAt: new Date(),
+          },
+          { upsert: true }
+        );
+      }
+    } catch (adErr) {
+      adSyncWarning = adErr.actionableGuidance || adErr.message;
+    }
+
+    await logAudit({
+      userId: authenticatedUser._id,
+      userEmail: authenticatedUser.email,
+      action: "AUTHORIZED_X_ADS_OAUTH1",
+      category: "X_ACCOUNT",
+      details: {
+        accountId: account._id,
+        username: account.username,
+        adSyncWarning,
+      },
+      req,
+    });
+
+    await new Promise((resolve) => req.session.save(resolve));
+
+    if (adSyncWarning) {
+      return res.redirect(
+        `/dashboard?connected=${encodeURIComponent(account.username)}&error=${encodeURIComponent(adSyncWarning)}#accounts`
+      );
+    }
+
+    return res.redirect(
+      `/dashboard?connected=${encodeURIComponent(account.username)}#accounts`
+    );
+  } catch (err) {
+    console.error("[OAuth1 Diagnostics] handleOAuth1Callback error:", err.message);
+    return res.redirect(
+      `/dashboard?error=${encodeURIComponent(err.message || "Failed to complete OAuth 1.0a Ads authorization.")}#accounts`
+    );
+  }
+}
+
+/**
  * Step 3 & 4 & 5: Handle OAuth Callback, Exchange Code, Verify Identity & Save
  * Endpoint: GET /api/x-accounts/callback
  */
 async function oauthCallback(req, res) {
+  // Dispatch 3-legged OAuth 1.0a Ads callback if oauth_token or denied is present
+  if (req.query.oauth_token || req.query.denied) {
+    return handleOAuth1Callback(req, res);
+  }
+
   const callbackReceivedAt = new Date().toISOString();
   const { code, state, error, error_description } = req.query;
   const sessionState = req.session?.oauthState || null;
@@ -556,18 +873,24 @@ async function syncAccount(req, res) {
       });
     }
 
-    const token = account.getDecryptedAccessToken();
-    const xUser = await getAuthenticatedUser(token);
+    const { getValidTokenForAccount } = require("../services/xAdsApi");
+    const token = account.encryptedAccessToken
+      ? await getValidTokenForAccount(account)
+      : null;
 
-    account.username = xUser.username;
-    account.displayName = xUser.name;
-    account.profileImage = xUser.profile_image_url || account.profileImage;
-    account.lastSyncedAt = new Date();
-    account.connectionStatus = "connected";
-    await account.save();
+    if (token) {
+      const xUser = await xApiV2.getAuthenticatedUser(token);
+      account.username = xUser.username;
+      account.displayName = xUser.name;
+      account.profileImage = xUser.profile_image_url || account.profileImage;
+      account.lastSyncedAt = new Date();
+      account.connectionStatus = "connected";
+      await account.save();
+    }
 
     // Sync advertising accounts
     let syncedAdAccounts = 0;
+    let adSyncError = null;
     try {
       const adAccounts = await getAdvertisingAccounts(account);
       for (const adAcc of adAccounts) {
@@ -584,6 +907,7 @@ async function syncAccount(req, res) {
       }
       syncedAdAccounts = adAccounts.length;
     } catch (adErr) {
+      adSyncError = adErr.actionableGuidance || adErr.message;
       console.warn(
         `[X Accounts Controller] Ads API sync skipped for ${account.username}:`,
         adErr.message
@@ -595,7 +919,7 @@ async function syncAccount(req, res) {
       userEmail: req.user.email,
       action: "SYNCED_X_ACCOUNT",
       category: "X_ACCOUNT",
-      details: { accountId: id, syncedAdAccounts },
+      details: { accountId: id, syncedAdAccounts, adSyncError },
       req,
     });
 
@@ -604,6 +928,7 @@ async function syncAccount(req, res) {
       message: `Account @${account.username} successfully synchronized`,
       account: account.toJSON(),
       syncedAdAccounts,
+      adSyncError,
     });
   } catch (err) {
     console.error("[X Accounts Controller] syncAccount error:", err.message);
@@ -631,11 +956,12 @@ async function getIntegrationDiagnostics(req, res) {
         oauth2Config,
         portalChecklist: [
           "Ensure the App is attached to a Project (not a Standalone App) in developer.x.com.",
-          "Under User authentication settings, enable OAuth 2.0.",
+          "Under User authentication settings, enable OAuth 1.0a (for Classic X Ads REST API v12) and OAuth 2.0.",
           `Verify App type matches client auth (${oauth2Config.applicationType === "confidential" ? "Web App, Automated App or Bot (Confidential Client)" : "Native App (Public Client)"}).`,
-          "Set App permissions to 'Read and write' (required for tweet.write scope).",
+          "Set App permissions to 'Read and write' and confirm Ads API approval is attached to this exact App ID.",
           `Register Callback URI character-for-character as: ${oauth2Config.callbackUrl}`,
-          "Ensure a valid Website URL is configured (not blank) and App/Project is Active (not suspended or restricted).",
+          "Authorize OAuth 1.0a Ads User Context (via 'Authorize Ads (OAuth 1.0a)') or OAuth 2.0 Ads scopes (ads.read, ads.write) for your connected X handle.",
+          "Confirm the connected X handle holds ACCOUNT_ADMIN or AD_MANAGER access on the target advertiser account in ads.x.com.",
         ],
       },
     });
@@ -650,6 +976,8 @@ async function getIntegrationDiagnostics(req, res) {
 
 module.exports = {
   startOAuth,
+  startAdsOAuth1,
+  startAdsOAuth2,
   oauthCallback,
   listAccounts,
   setActiveAccount,

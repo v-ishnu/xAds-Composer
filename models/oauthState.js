@@ -2,6 +2,12 @@ const mongoose = require("mongoose");
 
 const oauthStateSchema = new mongoose.Schema(
   {
+    flowType: {
+      type: String,
+      enum: ["oauth2", "oauth2_ads", "oauth1"],
+      default: "oauth2",
+      index: true,
+    },
     state: {
       type: String,
       required: true,
@@ -10,7 +16,16 @@ const oauthStateSchema = new mongoose.Schema(
     },
     codeVerifier: {
       type: String,
-      required: true,
+      default: null,
+    },
+    oauthTokenSecret: {
+      type: String,
+      default: null,
+    },
+    targetConnectedAccountId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ConnectedXAccount",
+      default: null,
     },
     userId: {
       type: mongoose.Schema.Types.ObjectId,

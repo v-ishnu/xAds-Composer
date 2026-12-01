@@ -9,6 +9,8 @@ const {
   updateCampaign: apiUpdateCampaign,
   createPromotedTweet: apiCreatePromotedTweet,
   listCampaigns: apiListCampaigns,
+  assertAdsWriteAccess,
+  getValidTokenForAccount,
 } = require("../services/xAdsApi");
 const { postTweet: apiPostTweet } = require("../services/xApiV2");
 const { logAudit } = require("../services/auditService");
@@ -167,6 +169,24 @@ async function createGuidedCampaign(req, res) {
     });
   }
 
+  if (String(adAccount.connectedXAccountId) !== String(connectedAccount._id)) {
+    return res.status(403).json({
+      success: false,
+      code: "ADVERTISER_ACCOUNT_INACCESSIBLE",
+      error: "The selected advertising account does not belong to the chosen connected X account.",
+    });
+  }
+
+  try {
+    await assertAdsWriteAccess(connectedAccount, adAccount);
+  } catch (permErr) {
+    return res.status(permErr.httpStatus || 403).json({
+      success: false,
+      code: permErr.errorCode || "INSUFFICIENT_ADVERTISER_PERMISSIONS",
+      error: permErr.actionableGuidance || permErr.message,
+    });
+  }
+
   // 2. Create local campaign record in DRAFT / PARTIALLY_CREATED status
   let localCampaign = null;
   let localLineItem = null;
@@ -290,7 +310,14 @@ async function createGuidedCampaign(req, res) {
     await localCampaign.save();
 
     try {
-      const token = connectedAccount.getDecryptedAccessToken();
+      const token = connectedAccount.encryptedAccessToken
+        ? await getValidTokenForAccount(connectedAccount)
+        : null;
+      if (!token) {
+        throw new Error(
+          `@${connectedAccount.username} has no OAuth 2.0 tweet.write token for publishing the promoted post.`
+        );
+      }
       const publishedTweet = await apiPostTweet(token, {
         text: localCreative.text,
       });
@@ -383,6 +410,10 @@ async function updateStatus(req, res) {
     }
 
     if (campaign.externalCampaignId) {
+      await assertAdsWriteAccess(
+        campaign.connectedXAccountId,
+        campaign.advertisingAccountId
+      );
       await apiUpdateCampaign(
         campaign.connectedXAccountId,
         campaign.advertisingAccountId.xAdsAccountId,

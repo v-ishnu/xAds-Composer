@@ -44,6 +44,14 @@ async function getOverviewAnalytics(req, res) {
       });
     }
 
+    if (String(adAccount.connectedXAccountId) !== String(connectedAccount._id)) {
+      return res.status(403).json({
+        success: false,
+        code: "ADVERTISER_ACCOUNT_INACCESSIBLE",
+        error: "Selected advertising account does not belong to the active connected X account.",
+      });
+    }
+
     // Find campaigns for this account
     const campaigns = await Campaign.find({
       advertisingAccountId: adAccount._id,
@@ -159,8 +167,11 @@ async function getOverviewAnalytics(req, res) {
       return res.json({
         success: true,
         dataStatus: "API_UNAVAILABLE_OR_DELAYED",
+        errorCode: apiErr.errorCode || null,
         message:
-          "X Ads API stats are currently unavailable or permissions are pending approval. X Ads metrics typically have a 2-3 hour processing window for brand-new campaigns.",
+          apiErr.actionableGuidance ||
+          apiErr.message ||
+          "X Ads API stats are currently unavailable. X Ads metrics typically have a 2-3 hour processing window for brand-new campaigns.",
         summary: {
           totalSpend: "$0.00",
           totalImpressions: 0,

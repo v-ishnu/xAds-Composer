@@ -39,7 +39,8 @@ const connectedXAccountSchema = new mongoose.Schema(
     },
     encryptedAccessToken: {
       type: encryptedTokenSchema,
-      required: true,
+      required: false,
+      default: null,
     },
     encryptedRefreshToken: {
       type: encryptedTokenSchema,
@@ -127,13 +128,28 @@ connectedXAccountSchema.methods.setTokens = function ({
   this.lastSyncedAt = new Date();
 };
 
+connectedXAccountSchema.methods.setOauth1Tokens = function ({
+  oauthToken,
+  oauthTokenSecret,
+}) {
+  this.encryptedOauth1Token = encrypt(oauthToken);
+  this.encryptedOauth1Secret = encrypt(oauthTokenSecret);
+  this.oauthVersion = this.encryptedAccessToken ? "both" : "1.0a";
+  this.connectionStatus = "connected";
+  this.lastSyncedAt = new Date();
+};
+
 // Security: NEVER expose encrypted or raw tokens to frontend JSON
 connectedXAccountSchema.methods.toJSON = function () {
+  const hasOauth1Tokens = Boolean(
+    this.encryptedOauth1Token && this.encryptedOauth1Secret
+  );
   const obj = this.toObject();
   delete obj.encryptedAccessToken;
   delete obj.encryptedRefreshToken;
   delete obj.encryptedOauth1Token;
   delete obj.encryptedOauth1Secret;
+  obj.hasOauth1Tokens = hasOauth1Tokens;
   return obj;
 };
 
