@@ -23,7 +23,6 @@ const appState = {
 document.addEventListener("DOMContentLoaded", async () => {
   setupNavigation();
   setupMobileDrawer();
-  setupAppearanceToggle();
   setupAccountSwitcher();
   setupModals();
   setupComposerIntegration();
@@ -154,18 +153,38 @@ function openMobileDrawer() {
   const sidebar = document.getElementById("appSidebar");
   const backdrop = document.getElementById("sidebarBackdrop");
   const toggleBtn = document.getElementById("mobileNavToggle");
-  if (sidebar) sidebar.classList.add("open");
+  const closeBtn = document.getElementById("mobileSidebarCloseBtn");
+  const mainEl = document.querySelector(".app-main");
+
+  if (sidebar) {
+    sidebar.classList.add("open");
+    sidebar.setAttribute("role", "dialog");
+    sidebar.setAttribute("aria-modal", "true");
+  }
   if (backdrop) backdrop.classList.add("show");
+  if (mainEl && window.innerWidth <= 767) mainEl.inert = true;
   if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "true");
+  if (closeBtn) closeBtn.focus();
 }
 
 function closeMobileDrawer() {
   const sidebar = document.getElementById("appSidebar");
   const backdrop = document.getElementById("sidebarBackdrop");
   const toggleBtn = document.getElementById("mobileNavToggle");
-  if (sidebar) sidebar.classList.remove("open");
+  const mainEl = document.querySelector(".app-main");
+  const wasOpen = sidebar && sidebar.classList.contains("open");
+
+  if (sidebar) {
+    sidebar.classList.remove("open");
+    sidebar.removeAttribute("role");
+    sidebar.removeAttribute("aria-modal");
+  }
   if (backdrop) backdrop.classList.remove("show");
-  if (toggleBtn) toggleBtn.setAttribute("aria-expanded", "false");
+  if (mainEl) mainEl.inert = false;
+  if (toggleBtn) {
+    toggleBtn.setAttribute("aria-expanded", "false");
+    if (wasOpen && window.innerWidth <= 767) toggleBtn.focus();
+  }
 }
 
 function setupMobileDrawer() {
@@ -194,48 +213,6 @@ function setupMobileDrawer() {
   window.addEventListener("resize", () => {
     if (window.innerWidth > 767) {
       closeMobileDrawer();
-    }
-  });
-}
-
-function applyColorSchemePreference(choice) {
-  const normalized = choice === "light" || choice === "dark" ? choice : "system";
-  const meta = document.querySelector('meta[name="color-scheme"]');
-  if (meta) {
-    meta.setAttribute("content", normalized === "system" ? "light dark" : normalized);
-  }
-  document.querySelectorAll(".theme-option-btn").forEach((btn) => {
-    const active = btn.getAttribute("data-theme-choice") === normalized;
-    btn.setAttribute("aria-pressed", active ? "true" : "false");
-  });
-}
-
-function setupAppearanceToggle() {
-  let saved = "system";
-  try {
-    const stored = localStorage.getItem("color-scheme");
-    if (stored === "light" || stored === "dark") saved = stored;
-  } catch (e) {}
-
-  applyColorSchemePreference(saved);
-
-  document.querySelectorAll(".theme-option-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const choice = btn.getAttribute("data-theme-choice") || "system";
-      try {
-        if (choice === "system") {
-          localStorage.removeItem("color-scheme");
-        } else {
-          localStorage.setItem("color-scheme", choice);
-        }
-      } catch (e) {}
-      applyColorSchemePreference(choice);
-    });
-  });
-
-  window.addEventListener("storage", (e) => {
-    if (e.key === "color-scheme") {
-      applyColorSchemePreference(e.newValue === "light" || e.newValue === "dark" ? e.newValue : "system");
     }
   });
 }

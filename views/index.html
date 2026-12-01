@@ -10,21 +10,9 @@
         content="width=device-width, initial-scale=1.0"
     >
 
-    <meta name="color-scheme" content="light dark">
+    <meta name="color-scheme" content="dark">
 
-    <title>X Composer</title>
-
-    <script>
-        (function () {
-            try {
-                var saved = localStorage.getItem('color-scheme');
-                if (saved === 'light' || saved === 'dark') {
-                    var meta = document.querySelector('meta[name="color-scheme"]');
-                    if (meta) meta.setAttribute('content', saved);
-                }
-            } catch (e) {}
-        })();
-    </script>
+    <title>X Composer Console</title>
 
     <link
         rel="stylesheet"
